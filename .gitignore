@@ -86,3 +86,7 @@ submodules/TelegramApi/ObjC/SwiftPMGenerated/
 submodules/TelegramApi/Tests/SwiftPMGenerated/
 /Telegram.app/
 build/accessibility/
+
+# OwpenGram build configuration with our Telegram api_id/api_hash: never commit it.
+# Template: build-system/owpengram-configuration.json.example
+/build-system/owpengram-configuration.json

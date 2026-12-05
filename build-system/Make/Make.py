@@ -655,6 +655,10 @@ def build(bazel, arguments):
     bazel_command_line.set_profile_swift(arguments.profileSwift)
 
     bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
+    if arguments.disableProvisioningProfiles:
+        if arguments.configuration not in ('debug_sim_arm64', 'release_sim_arm64'):
+            raise Exception('--disableProvisioningProfiles only works for simulator configurations.')
+        bazel_command_line.set_disable_provisioning_profiles()
 
     bazel_command_line.invoke_build()
 
@@ -1050,6 +1054,15 @@ if __name__ == '__main__':
         ],
         required=True,
         help='Build configuration'
+    )
+    buildParser.add_argument(
+        '--disableProvisioningProfiles',
+        action='store_true',
+        default=False,
+        help='''
+            Build for the simulator without provisioning profiles (no codesigning identities needed).
+            Simulator configurations only.
+            '''
     )
     buildParser.add_argument(
         '--enableParallelSwiftmoduleGeneration',

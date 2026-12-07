@@ -23,6 +23,7 @@ import AlertUI
 import InAppPurchaseManager
 import ObjectiveC
 import AVFoundation
+import OwpengramUI
 
 private var ObjCKey_Delegate: Int?
 
@@ -62,6 +63,45 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     }
     
     private var inAppPurchaseManager: InAppPurchaseManager!
+    
+    // OwpenGram: the server picker shown before phone entry, while this auth record has no server yet.
+    private weak var owpengramServerPicker: ViewController?
+    
+    private var owpengramHasServer: Bool {
+        return OwpengramServers.hasBinding(accountBasePath: self.account.basePath)
+    }
+    
+    private func owpengramServerPickerController(isRoot: Bool) -> ViewController {
+        if let current = self.owpengramServerPicker {
+            return current
+        }
+        var cancel: (() -> Void)?
+        if isRoot {
+            let accountManager = self.sharedContext.accountManager
+            cancel = {
+                let _ = (accountManager.transaction { transaction -> Void in
+                    transaction.removeAuth()
+                }).startStandalone()
+            }
+        }
+        let controller = owpengramServerSelectController(sharedContext: self.sharedContext, rootPath: self.account.rootPath, cancel: cancel, selected: { [weak self] server in
+            self?.owpengramStartAuth(server: server)
+        })
+        self.owpengramServerPicker = controller
+        return controller
+    }
+    
+    /// The network of an auth record is built for one server, so picking a server starts a new auth record bound to
+    /// it; the app then rebuilds the login flow on it, which goes straight to phone entry.
+    private func owpengramStartAuth(server: OwpengramServer) {
+        let rootPath = self.account.rootPath
+        let testingEnvironment = self.account.testingEnvironment
+        let _ = (self.sharedContext.accountManager.transaction { transaction -> Void in
+            if let record = transaction.createAuth([.environment(AccountEnvironmentAttribute(environment: testingEnvironment ? .test : .production))]) {
+                OwpengramServers.setServer(server, rootPath: rootPath, id: record.id)
+            }
+        }).startStandalone()
+    }
     
     public init(sharedContext: SharedAccountContext, account: UnauthorizedAccount, otherAccountPhoneNumbers: ((String, AccountRecordId, Bool)?, [(String, AccountRecordId, Bool)]), presentationData: PresentationData, openUrl: @escaping (String) -> Void, apiId: Int32, apiHash: String, authorizationCompleted: @escaping () -> Void) {
         self.sharedContext = sharedContext
@@ -146,6 +186,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     if let strings = strings {
                         strongSelf.presentationData = strongSelf.presentationData.withStrings(strings)
                     }
+                    if !strongSelf.owpengramHasServer {
+                        strongSelf.pushViewController(strongSelf.owpengramServerPickerController(isRoot: false))
+                        return
+                    }
                     let masterDatacenterId = strongSelf.account.masterDatacenterId
                     let isTestingEnvironment = strongSelf.account.testingEnvironment
                     
@@ -181,6 +225,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         transaction.removeAuth()
                     }).startStandalone()
                 } else {
+                    OwpengramServers.clearBinding(accountBasePath: strongSelf.account.basePath)
                     let _ = strongSelf.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: strongSelf.account.testingEnvironment, masterDatacenterId: strongSelf.account.masterDatacenterId, contents: .empty)).startStandalone()
                 }
             })
@@ -1249,7 +1294,16 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         case let .state(state):
             switch state {
                 case .empty:
-                    if let _ = self.viewControllers.last as? AuthorizationSequenceSplashController {
+                    if !self.otherAccountPhoneNumbers.1.isEmpty && !self.owpengramHasServer {
+                        // OwpenGram: "Add Account" starts with the server picker.
+                        let picker = self.owpengramServerPickerController(isRoot: true)
+                        if self.viewControllers.last !== picker {
+                            self.setViewControllers([picker], animated: !self.viewControllers.isEmpty)
+                        }
+                    } else if self.otherAccountPhoneNumbers.1.isEmpty && self.owpengramHasServer {
+                        // OwpenGram: a server is already picked for this record, continue to phone entry.
+                        let _ = self.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: self.account.testingEnvironment, masterDatacenterId: self.account.masterDatacenterId, contents: .phoneEntry(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: ""))).startStandalone()
+                    } else if let _ = self.viewControllers.last as? AuthorizationSequenceSplashController {
                     } else {
                         var controllers: [ViewController] = []
                         if self.otherAccountPhoneNumbers.1.isEmpty {

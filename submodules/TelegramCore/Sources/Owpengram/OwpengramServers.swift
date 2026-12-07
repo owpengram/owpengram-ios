@@ -177,9 +177,71 @@ public enum OwpengramServers {
         }
     }
 
+    /// Whether the user already picked a server (Telegram included) for this account folder.
+    public static func hasBinding(accountBasePath basePath: String) -> Bool {
+        return FileManager.default.fileExists(atPath: basePath + "/" + accountServerFileName)
+    }
+
+    /// Forgets the picked server, so the login flow asks again (Back from the first account's phone entry).
+    public static func clearBinding(accountBasePath basePath: String) {
+        let _ = try? FileManager.default.removeItem(atPath: basePath + "/" + accountServerFileName)
+    }
+
     /// "" for Telegram, else the lower-cased server host.
     public static func scopeKey(accountBasePath basePath: String) -> String {
         return server(accountBasePath: basePath)?.scopeKey ?? ""
+    }
+
+    // MARK: - Links
+
+    /// Hosts the official Telegram link parser understands.
+    public static let telegramMeHosts: Set<String> = ["t.me", "telegram.me", "telegram.dog"]
+
+    /// Hosts whose https links belong to a self-hosted account: its `me_url_prefix` host and its server host.
+    public static func linkHosts(server: OwpengramServer, meUrlPrefix: String?) -> Set<String> {
+        var result = Set<String>()
+        if server.isTelegram {
+            return result
+        }
+        if !server.host.isEmpty {
+            result.insert(server.host.lowercased())
+        }
+        if let meUrlPrefix, let host = URL(string: meUrlPrefix)?.host?.lowercased(), !host.isEmpty {
+            result.insert(host)
+        }
+        return result
+    }
+
+    /// `owpg://<host>/<rest>`: a link to an object on the server with that link host. Not `owpg://<command>`
+    /// (`resolve`, `join`, `localpeer`...), which works like `tg://` on the current account, and not `addserver`.
+    public static func isServerLinkHost(_ host: String) -> Bool {
+        let host = host.lowercased()
+        return host.contains(".") || host.contains(":") || host == "localhost"
+    }
+
+    /// `https://<host>/<rest>` → `https://t.me/<rest>`, so the stock t.me parser handles a self-hosted server's link.
+    public static func telegramMeUrl(fromServerUrl url: URL) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        components.scheme = "https"
+        components.host = "t.me"
+        components.port = nil
+        components.user = nil
+        components.password = nil
+        return components.url
+    }
+
+    /// `http(s)://<host>/<rest>` → `owpg://<host>/<rest>`.
+    public static func owpgUrl(fromServerUrl url: URL) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false), components.host != nil else {
+            return nil
+        }
+        components.scheme = "owpg"
+        components.port = nil
+        components.user = nil
+        components.password = nil
+        return components.url
     }
 
     // MARK: - Client credentials

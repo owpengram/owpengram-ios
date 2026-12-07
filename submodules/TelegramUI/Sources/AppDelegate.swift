@@ -57,6 +57,7 @@ import MTProtoRustEngine
 
 #if DEBUG
 import AlertComponent
+import OwpengramUI
 #endif
 
 private let handleVoipNotifications = false
@@ -266,6 +267,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     private var authContextValue: UnauthorizedApplicationContext?
     private let authContext = Promise<UnauthorizedApplicationContext?>()
     private let authContextDisposable = MetaDisposable()
+    private let owpengramLinkHostsDisposable = MetaDisposable()
     
     private let logoutDisposable = MetaDisposable()
     
@@ -1279,6 +1281,17 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             
             return .single(sharedApplicationContext)
         })
+        
+        // OwpenGram: which account owns which link host, for owpg:// and in-app link routing.
+        self.owpengramLinkHostsDisposable.set((self.sharedContextPromise.get()
+        |> mapToSignal { sharedApplicationContext -> Signal<[OwpengramLinkHosts.Entry], NoError> in
+            return sharedApplicationContext.sharedContext.activeAccountContexts
+            |> mapToSignal { _, accounts, _ -> Signal<[OwpengramLinkHosts.Entry], NoError> in
+                return OwpengramLinkHosts.entries(accounts: accounts)
+            }
+        }).start(next: { entries in
+            OwpengramLinkHosts.shared.update(entries)
+        }))
             
         self.context.set(self.sharedContextPromise.get()
         |> deliverOnMainQueue
@@ -2613,6 +2626,71 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
     }
     
+    // MARK: - OwpenGram links
+    
+    /// `owpg://addserver` and `owpg://<host>/<rest>`; false for anything else (`owpg://<command>` included).
+    private func owpengramHandleUrl(_ url: URL) -> Bool {
+        guard let link = parseOwpengramLink(url) else {
+            return false
+        }
+        let _ = (self.sharedContextPromise.get()
+        |> take(1)
+        |> mapToSignal { sharedApplicationContext -> Signal<(SharedAccountContextImpl, AuthorizedApplicationContext?, UnauthorizedApplicationContext?), NoError> in
+            return combineLatest(self.context.get(), self.authContext.get())
+            |> filter { $0 != nil || $1 != nil }
+            |> take(1)
+            |> map { context, authContext -> (SharedAccountContextImpl, AuthorizedApplicationContext?, UnauthorizedApplicationContext?) in
+                return (sharedApplicationContext.sharedContext, context, authContext)
+            }
+        }
+        |> deliverOnMainQueue).start(next: { [weak self] sharedContext, context, authContext in
+            guard let self else {
+                return
+            }
+            switch link {
+            case let .addServer(host, port):
+                self.owpengramOpenAddServer(sharedContext: sharedContext, context: context, authContext: authContext, host: host, port: port)
+            case let .serverLink(host, owpgUrl):
+                let currentId = context?.context.account.id
+                let registry = OwpengramLinkHosts.shared
+                let presentationData = sharedContext.currentPresentationData.with { $0 }
+                if OwpengramServers.telegramMeHosts.contains(host) {
+                    guard let accountId = registry.telegramAccount(preferring: currentId), var components = URLComponents(url: owpgUrl, resolvingAgainstBaseURL: false) else {
+                        self.mainWindow.present(textAlertController(sharedContext: sharedContext, title: nil, text: "This link is for the official Telegram network. Add a Telegram account to open it.", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), on: .root)
+                        return
+                    }
+                    components.scheme = "https"
+                    if let telegramUrl = components.url {
+                        self.openUrlWhenReady(accountId: accountId, url: telegramUrl, external: true)
+                    }
+                } else if let accountId = registry.owner(host: host, preferring: currentId) {
+                    var components = URLComponents(url: owpgUrl, resolvingAgainstBaseURL: false)
+                    components?.scheme = "https"
+                    if let serverUrl = components?.url {
+                        self.openUrlWhenReady(accountId: accountId, url: serverUrl, external: true)
+                    }
+                } else {
+                    self.mainWindow.present(textAlertController(sharedContext: sharedContext, title: nil, text: "This link belongs to a server you're not connected to: \(host)", actions: [
+                        TextAlertAction(type: .genericAction, title: "Add Server", action: { [weak self] in
+                            self?.owpengramOpenAddServer(sharedContext: sharedContext, context: context, authContext: authContext, host: host, port: nil)
+                        }),
+                        TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
+                    ]), on: .root)
+                }
+            }
+        })
+        return true
+    }
+    
+    private func owpengramOpenAddServer(sharedContext: SharedAccountContextImpl, context: AuthorizedApplicationContext?, authContext: UnauthorizedApplicationContext?, host: String?, port: Int32?) {
+        let controller = owpengramAddServerController(sharedContext: sharedContext, rootPath: sharedContext.basePath, initialHost: host, initialPort: port, completion: { _ in })
+        if let authContext {
+            authContext.rootController.pushViewController(controller)
+        } else if let context {
+            context.rootController.pushViewController(controller)
+        }
+    }
+    
     func handleOpenURL(_ url: URL) {
         guard self.openUrlInProgress != url else {
             return
@@ -2672,6 +2750,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     #endif
     
     private func openUrl(url: URL) {
+        if self.owpengramHandleUrl(url) {
+            return
+        }
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> mapToSignal { sharedApplicationContext -> Signal<(SharedAccountContextImpl, AuthorizedApplicationContext?, UnauthorizedApplicationContext?), NoError> in
@@ -3039,6 +3120,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
     private var openUrlInProgress: URL?
     private func openUrlWhenReady(accountId: AccountRecordId? = nil, url: URL, external: Bool = false) {
+        if accountId == nil, self.owpengramHandleUrl(url) {
+            return
+        }
         self.openUrlInProgress = url
         
         let signal = self.sharedContextPromise.get()

@@ -215,6 +215,7 @@ swift_library(
         "//submodules/QrCode:QrCode",
         "//submodules/WallpaperResources:WallpaperResources",
         "//submodules/AuthorizationUI:AuthorizationUI",
+        "//submodules/OwpengramUI:OwpengramUI",
         "//submodules/CounterControllerTitleView:CounterControllerTitleView",
         "//submodules/GridMessageSelectionNode:GridMessageSelectionNode",
         "//submodules/InstantPageCache:InstantPageCache",

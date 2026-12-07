@@ -1704,6 +1704,19 @@ public func resolveUrlImpl(context: AccountContext, peerId: EnginePeer.Id?, url:
                 return .single(.result(.externalUrl(url)))
             }
 
+            // OwpenGram: on a self-hosted account its own link host stands for t.me, and a real t.me link is not
+            // resolved on this server: it goes on to openExternalUrl, which opens it on a Telegram account.
+            if let server = OwpengramServers.server(accountBasePath: context.account.basePath), let urlValue = URL(string: url), let scheme = urlValue.scheme?.lowercased(), scheme == "http" || scheme == "https", let host = urlValue.host?.lowercased() {
+                let ownHosts = OwpengramServers.linkHosts(server: server, meUrlPrefix: linksConfiguration.meUrlPrefix)
+                if ownHosts.contains(host) {
+                    if let rewritten = OwpengramServers.telegramMeUrl(fromServerUrl: urlValue) {
+                        url = rewritten.absoluteString
+                    }
+                } else if OwpengramServers.telegramMeHosts.contains(host) {
+                    return .single(.result(.externalUrl(url)))
+                }
+            }
+
             for basePath in baseTelegramMePaths {
                 for scheme in schemes {
                     let basePrefix = scheme + basePath + "/"

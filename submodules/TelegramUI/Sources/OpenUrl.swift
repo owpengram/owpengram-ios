@@ -409,7 +409,19 @@ private func openCheckedExternalUrl(context: AccountContext, urlContext: OpenURL
     }
     
     var parsedUrl = canonicalUrl
-    
+
+    // OwpenGram: links of other servers' accounts, owpg:// links and t.me on a self-hosted account.
+    if let route = owpengramRouteExternalUrl(context: context, url: parsedUrl) {
+        switch route {
+        case let .rewritten(rewrittenUrl):
+            parsedUrl = rewrittenUrl
+        case let .handOff(owpgUrl):
+            dismissInput()
+            context.sharedContext.applicationBindings.openUrl(owpgUrl.absoluteString)
+            return
+        }
+    }
+
     if let host = parsedUrl.host?.lowercased() {
         if host == "itunes.apple.com" {
             if context.sharedContext.applicationBindings.canOpenUrl(parsedUrl.absoluteString) {

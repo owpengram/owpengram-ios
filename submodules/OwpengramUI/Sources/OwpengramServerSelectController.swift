@@ -35,7 +35,7 @@ private enum OwpengramServerSelectSection: Int32 {
 
 private enum OwpengramServerSelectEntry: ItemListNodeEntry {
     case header(String)
-    case server(Int32, OwpengramServer, String, String)
+    case server(Int32, OwpengramServer, UIImage?, OwpengramPingState?, String)
     case add(String)
     case info(String)
 
@@ -52,7 +52,7 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
         switch self {
         case .header:
             return 0
-        case let .server(index, _, _, _):
+        case let .server(index, _, _, _, _):
             return 1 + index
         case .add:
             return 10000
@@ -68,8 +68,8 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
                 return true
             }
             return false
-        case let .server(index, server, label, detail):
-            if case .server(index, server, label, detail) = rhs {
+        case let .server(index, server, icon, ping, detail):
+            if case let .server(rhsIndex, rhsServer, rhsIcon, rhsPing, rhsDetail) = rhs, index == rhsIndex, server == rhsServer, icon === rhsIcon, ping == rhsPing, detail == rhsDetail {
                 return true
             }
             return false
@@ -95,8 +95,17 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
         switch self {
         case let .header(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
-        case let .server(_, server, label, detail):
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: server.name, label: label, additionalDetailLabel: detail, sectionId: self.section, style: .blocks, action: {
+        case let .server(_, server, icon, ping, detail):
+            let labelStyle: ItemListDisclosureLabelStyle
+            switch ping {
+            case .online:
+                labelStyle = .coloredText(UIColor(rgb: 0x34C759))
+            case .offline:
+                labelStyle = .coloredText(presentationData.theme.list.itemDestructiveColor)
+            case .pending, .none:
+                labelStyle = .text
+            }
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: icon, title: server.name, label: pingLabel(ping), labelStyle: labelStyle, additionalDetailLabel: detail, sectionId: self.section, style: .blocks, action: {
                 arguments.select(server)
             })
         case let .add(text):
@@ -120,7 +129,7 @@ private func pingLabel(_ state: OwpengramPingState?) -> String {
     }
 }
 
-private func owpengramServerSelectEntries(servers: [OwpengramServer], pings: [String: OwpengramPingState]) -> [OwpengramServerSelectEntry] {
+private func owpengramServerSelectEntries(servers: [OwpengramServer], rootPath: String, pings: [String: OwpengramPingState]) -> [OwpengramServerSelectEntry] {
     var entries: [OwpengramServerSelectEntry] = []
     entries.append(.header("SERVERS"))
     for (index, server) in servers.enumerated() {
@@ -132,7 +141,7 @@ private func owpengramServerSelectEntries(servers: [OwpengramServer], pings: [St
         } else {
             detail = "\(server.host):\(server.port) · \(server.serverDescription)"
         }
-        entries.append(.server(Int32(index), server, pingLabel(pings[server.id]), detail))
+        entries.append(.server(Int32(index), server, OwpengramServerIcons.icon(server: server, rootPath: rootPath), pings[server.id], detail))
     }
     entries.append(.add("Add Server…"))
     entries.append(.info("OwpenGram works with any OwpenGram server. Choose the public OwpenGram server, sign in to official Telegram, or add a server by its address."))
@@ -182,6 +191,37 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
         }
     }
 
+    // Name, description and icon of custom servers follow what their admins set (cosmetic only: the key, home DC
+    // and address stay as added), like Android `refreshServerIdentities` and desktop.
+    var identityRefreshStarted = false
+    let refreshIdentities: () -> Void = {
+        if identityRefreshStarted {
+            return
+        }
+        identityRefreshStarted = true
+        for server in OwpengramServers.customServers(rootPath: rootPath) {
+            OwpengramServers.fetchServerInfo(host: server.host, port: server.port, completion: { info in
+                guard let info else {
+                    return
+                }
+                if var current = OwpengramServers.customServers(rootPath: rootPath).first(where: { $0.id == server.id }) {
+                    let name = info.name.isEmpty ? current.host : info.name
+                    if current.name != name || current.serverDescription != info.serverDescription {
+                        current.name = name
+                        current.serverDescription = info.serverDescription
+                        OwpengramServers.addOrUpdateCustomServer(current, rootPath: rootPath)
+                        reloadPromise.set(0)
+                    }
+                }
+                OwpengramServerIcons.refreshIcon(server: server, rootPath: rootPath, hasIcon: info.hasIcon, completion: { changed in
+                    if changed {
+                        reloadPromise.set(0)
+                    }
+                })
+            })
+        }
+    }
+
     let arguments = OwpengramServerSelectArguments(select: { server in
         if server.isBuiltIn {
             selected(server)
@@ -194,6 +234,7 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
             }),
             TextAlertAction(type: .destructiveAction, title: "Remove Server", action: {
                 OwpengramServers.removeCustomServer(id: server.id, rootPath: rootPath)
+                OwpengramServerIcons.removeIcon(serverId: server.id, rootPath: rootPath)
                 reloadPromise.set(0)
             }),
             TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
@@ -202,6 +243,8 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
         let controller = owpengramAddServerController(sharedContext: sharedContext, rootPath: rootPath, initialHost: nil, initialPort: nil, completion: { _ in
             reloadPromise.set(0)
             runPings()
+        }, iconUpdated: {
+            reloadPromise.set(0)
         })
         pushControllerImpl?(controller)
     })
@@ -216,7 +259,7 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
             })
         }
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(title), leftNavigationButton: leftButton, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: owpengramServerSelectEntries(servers: servers, pings: pings), style: .blocks, animateChanges: false)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: owpengramServerSelectEntries(servers: servers, rootPath: rootPath, pings: pings), style: .blocks, animateChanges: false)
         return (controllerState, (listState, arguments))
     }
 
@@ -230,13 +273,14 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
     }
     controller.didAppear = { _ in
         runPings()
+        refreshIdentities()
     }
     return controller
 }
 
 /// Add a server from host:port. Its key, home DC and name always come from the server itself
 /// (`/owpengram/server-info`), never from user input or a link.
-public func owpengramAddServerController(sharedContext: SharedAccountContext, rootPath: String, initialHost: String?, initialPort: Int32?, completion: @escaping (OwpengramServer) -> Void) -> ViewController {
+public func owpengramAddServerController(sharedContext: SharedAccountContext, rootPath: String, initialHost: String?, initialPort: Int32?, completion: @escaping (OwpengramServer) -> Void, iconUpdated: (() -> Void)? = nil) -> ViewController {
     final class State {
         var host: String
         var port: String
@@ -288,6 +332,11 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
                 mainDcId: info.dcId
             )
             OwpengramServers.addOrUpdateCustomServer(server, rootPath: rootPath)
+            OwpengramServerIcons.refreshIcon(server: server, rootPath: rootPath, hasIcon: info.hasIcon, completion: { changed in
+                if changed {
+                    iconUpdated?()
+                }
+            })
             completion(server)
             dismissImpl?()
         })

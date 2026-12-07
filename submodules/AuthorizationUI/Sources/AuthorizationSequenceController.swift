@@ -66,6 +66,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     
     // OwpenGram: the server picker shown before phone entry, while this auth record has no server yet.
     private weak var owpengramServerPicker: ViewController?
+    // Set by Back on the first account's phone entry: the next `.empty` state shows the picker over the splash.
+    private var owpengramReopenServerPicker = false
     
     private var owpengramHasServer: Bool {
         return OwpengramServers.hasBinding(accountBasePath: self.account.basePath)
@@ -230,6 +232,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                     }).startStandalone()
                 } else {
                     OwpengramServers.clearBinding(accountBasePath: strongSelf.account.basePath)
+                    strongSelf.owpengramReopenServerPicker = true
                     let _ = strongSelf.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: strongSelf.account.testingEnvironment, masterDatacenterId: strongSelf.account.masterDatacenterId, contents: .empty)).startStandalone()
                 }
             })
@@ -1312,6 +1315,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         var controllers: [ViewController] = []
                         if self.otherAccountPhoneNumbers.1.isEmpty {
                             controllers.append(self.splashController())
+                            if self.owpengramReopenServerPicker {
+                                self.owpengramReopenServerPicker = false
+                                controllers.append(self.owpengramServerPickerController(isRoot: false))
+                            }
                         } else {
                             controllers.append(self.phoneEntryController(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
                         }

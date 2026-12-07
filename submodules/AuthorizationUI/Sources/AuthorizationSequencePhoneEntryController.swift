@@ -93,8 +93,11 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         
         if !otherAccountPhoneNumbers.1.isEmpty {
             self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: "___close", style: .plain, target: self, action: #selector(self.cancelPressed))
+        } else if let account, OwpengramServers.hasBinding(accountBasePath: account.basePath) {
+            // OwpenGram: the first account's phone entry is the root of the flow; Back returns to the server picker.
+            self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: presentationData.strings.Common_Back, target: self, action: #selector(self.cancelPressed))
         }
-        
+
         // OwpenGram: self-hosted servers also sign in by email.
         if let account, OwpengramServers.server(accountBasePath: account.basePath) != nil {
             self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))

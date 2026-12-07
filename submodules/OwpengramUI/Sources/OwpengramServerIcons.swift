@@ -1,0 +1,148 @@
+import Foundation
+import UIKit
+import Display
+import AppBundle
+import TelegramCore
+
+// OwpenGram: server icons in the server picker, like Android `ServerSelectFragment.serverLogo` and the desktop
+// picker. Built-in servers use the bundled logos; a custom server uses the icon its admin set
+// (GET host:port/owpengram/server-icon, kept under rootPath/owpengram_server_logos); a server with neither gets a
+// coloured initial.
+public enum OwpengramServerIcons {
+    static let size = CGSize(width: 30.0, height: 30.0)
+    private static let maxIconBytes = 2 * 1024 * 1024
+    private static let storedIconSide: CGFloat = 180.0
+    private static let cache = NSCache<NSString, UIImage>()
+
+    private static func iconsDirectory(rootPath: String) -> String {
+        return rootPath + "/owpengram_server_logos"
+    }
+
+    private static func iconPath(rootPath: String, serverId: String) -> String {
+        let safeId = String(serverId.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == "-" }.map(Character.init))
+        return iconsDirectory(rootPath: rootPath) + "/" + (safeId.isEmpty ? "server" : safeId) + ".png"
+    }
+
+    /// The round icon shown for `server`, `size` points.
+    static func icon(server: OwpengramServer, rootPath: String) -> UIImage? {
+        var bundledName: String?
+        if server.id == OwpengramServers.owpengram.id {
+            bundledName = "Owpengram/ServerOwpengram"
+        } else if server.isTelegram {
+            bundledName = "Owpengram/ServerTelegram"
+        }
+
+        let path = iconPath(rootPath: rootPath, serverId: server.id)
+        var cacheKey = "\(server.id)|\(server.name)"
+        var storedImagePath: String?
+        if bundledName == nil, let attributes = try? FileManager.default.attributesOfItem(atPath: path), let date = attributes[.modificationDate] as? Date {
+            storedImagePath = path
+            cacheKey += "|\(date.timeIntervalSince1970)"
+        }
+        if let cached = cache.object(forKey: cacheKey as NSString) {
+            return cached
+        }
+
+        var result: UIImage?
+        if let bundledName, let image = UIImage(bundleImageName: bundledName) {
+            result = roundImage(image)
+        } else if let storedImagePath, let image = UIImage(contentsOfFile: storedImagePath) {
+            result = roundImage(image)
+        }
+        if result == nil {
+            result = letterImage(name: server.name, id: server.id)
+        }
+        if let result {
+            cache.setObject(result, forKey: cacheKey as NSString)
+        }
+        return result
+    }
+
+    /// Refreshes a custom server's stored icon from the server. `completion(changed)` runs on the main queue.
+    /// A server that answers with no icon (`has_icon` false) has its stored icon removed, so deleting the icon on the
+    /// server removes it here; an unreachable server keeps the stored one.
+    static func refreshIcon(server: OwpengramServer, rootPath: String, hasIcon: Bool, completion: @escaping (Bool) -> Void) {
+        let path = iconPath(rootPath: rootPath, serverId: server.id)
+        if !hasIcon {
+            let existed = FileManager.default.fileExists(atPath: path)
+            if existed {
+                try? FileManager.default.removeItem(atPath: path)
+            }
+            DispatchQueue.main.async {
+                completion(existed)
+            }
+            return
+        }
+        guard !server.host.isEmpty, server.port > 0, let url = URL(string: "http://\(server.host):\(server.port)/owpengram/server-icon") else {
+            DispatchQueue.main.async {
+                completion(false)
+            }
+            return
+        }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8.0)
+        let task = URLSession.shared.dataTask(with: request, completionHandler: { data, response, _ in
+            var changed = false
+            if let data, data.count <= maxIconBytes, (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data), image.size.width > 0.0, image.size.height > 0.0 {
+                // Never stored as the server sent it: decoded, downscaled and re-encoded as PNG.
+                if let png = scaledImage(image, side: storedIconSide).pngData() {
+                    let previous = try? Data(contentsOf: URL(fileURLWithPath: path))
+                    if previous != png {
+                        try? FileManager.default.createDirectory(atPath: iconsDirectory(rootPath: rootPath), withIntermediateDirectories: true, attributes: nil)
+                        if (try? png.write(to: URL(fileURLWithPath: path), options: .atomic)) != nil {
+                            changed = true
+                        }
+                    }
+                }
+            }
+            DispatchQueue.main.async {
+                completion(changed)
+            }
+        })
+        task.resume()
+    }
+
+    static func removeIcon(serverId: String, rootPath: String) {
+        try? FileManager.default.removeItem(atPath: iconPath(rootPath: rootPath, serverId: serverId))
+    }
+
+    private static func scaledImage(_ image: UIImage, side: CGFloat) -> UIImage {
+        let scale = min(1.0, side / max(image.size.width, image.size.height))
+        let targetSize = CGSize(width: max(1.0, floor(image.size.width * scale)), height: max(1.0, floor(image.size.height * scale)))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        return UIGraphicsImageRenderer(size: targetSize, format: format).image { _ in
+            image.draw(in: CGRect(origin: CGPoint(), size: targetSize))
+        }
+    }
+
+    private static func roundImage(_ image: UIImage) -> UIImage {
+        let bounds = CGRect(origin: CGPoint(), size: size)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIBezierPath(ovalIn: bounds).addClip()
+            let fillScale = max(size.width / image.size.width, size.height / image.size.height)
+            let drawSize = CGSize(width: image.size.width * fillScale, height: image.size.height * fillScale)
+            image.draw(in: CGRect(x: (size.width - drawSize.width) / 2.0, y: (size.height - drawSize.height) / 2.0, width: drawSize.width, height: drawSize.height))
+        }
+    }
+
+    private static func letterImage(name: String, id: String) -> UIImage {
+        let colors: [UInt32] = [0xFF845E, 0x9AD164, 0x5CAFFA, 0xB694F9, 0xFF8AAC, 0x5BCBE3, 0xFFB743]
+        var hash: UInt32 = 0
+        for byte in id.utf8 {
+            hash = hash &* 31 &+ UInt32(byte)
+        }
+        let color = UIColor(rgb: colors[Int(hash % UInt32(colors.count))])
+        let letter = name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "?"
+        let bounds = CGRect(origin: CGPoint(), size: size)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            color.setFill()
+            UIBezierPath(ovalIn: bounds).fill()
+            let text = NSAttributedString(string: letter, attributes: [
+                .font: UIFont.systemFont(ofSize: 14.0, weight: .semibold),
+                .foregroundColor: UIColor.white
+            ])
+            let textSize = text.size()
+            text.draw(at: CGPoint(x: (size.width - textSize.width) / 2.0, y: (size.height - textSize.height) / 2.0))
+        }
+    }
+}

@@ -347,12 +347,13 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
         }
     }
     
-    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_Support, icon: PresentationResourcesSettings.support, action: {
-        interaction.openSettings(.support)
-    }))
-    // OwpenGram: Telegram's FAQ and Tips only on Telegram accounts; an OwpenGram row (version, source) everywhere.
-    let isSelfHostedAccount = OwpengramServers.server(accountBasePath: context.account.basePath) != nil
-    if !isSelfHostedAccount {
+    // OwpenGram: Ask a Question, FAQ and Tips are Telegram's own help, so only on
+    // Telegram accounts (like Android); an OwpenGram row (version, source) everywhere.
+    let isTelegramAccount = OwpengramServers.server(accountBasePath: context.account.basePath) == nil
+    if isTelegramAccount {
+        items[.support]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_Support, icon: PresentationResourcesSettings.support, action: {
+            interaction.openSettings(.support)
+        }))
         items[.support]!.append(PeerInfoScreenDisclosureItem(id: 1, text: presentationData.strings.Settings_FAQ, icon: PresentationResourcesSettings.faq, action: {
             interaction.openSettings(.faq)
         }))
@@ -362,7 +363,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     }
     let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
     let owpengramVersion = appVersion.isEmpty ? OwpengramServers.release : "\(appVersion)_\(OwpengramServers.release)"
-    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 3, label: .text(owpengramVersion), text: "OwpenGram", icon: PresentationResourcesSettings.faq, action: {
+    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 3, label: .text(owpengramVersion), text: "OwpenGram", icon: PresentationResourcesSettings.owpengramGithub, action: {
         context.sharedContext.applicationBindings.openUrl("https://github.com/owpengram/owpengram-ios")
     }))
     

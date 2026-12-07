@@ -318,6 +318,8 @@ public struct PresentationResourcesSettings {
     public static let support = renderSettingsIcon(name: "Item List/Icons/Support", backgroundColors: [colorOrange])
     public static let faq = renderSettingsIcon(name: "Item List/Icons/Faq", backgroundColors: [colorLightBlue])
     public static let tips = renderSettingsIcon(name: "Item List/Icons/Tips", backgroundColors: [UIColor(rgb: 0xffcc02)])
+    // OwpenGram: the source-code row, grey like Android's GitHub cell.
+    public static let owpengramGithub = renderSettingsIcon(name: "Item List/Icons/Github", backgroundColors: [UIColor(rgb: 0x55606a), UIColor(rgb: 0x6e7b86)])
         
     public static let changePhoneNumber = renderSettingsIcon(name: "Item List/Icons/ChangePhone", backgroundColors: [colorPurple])
     public static let deleteAddAccount = renderSettingsIcon(name: "Item List/Icons/Member", backgroundColors: [colorBlue])

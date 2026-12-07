@@ -153,6 +153,11 @@ private func parseLangPackDifference(_ difference: Api.LangPackDifference) -> (c
 }
 
 private func synchronizeLocalizationUpdates(accountManager: AccountManager<TelegramAccountManagerTypes>, postbox: Postbox, network: Network) -> Signal<Void, NoError> {
+    // OwpenGram: only the active account syncs the shared langpack, or a
+    // background account on another server would put its strings in place.
+    if !OwpengramLocalization.mayUpdate(postbox: postbox) {
+        return .complete()
+    }
     let currentLanguageAndVersion = accountManager.transaction { transaction -> (primary: (code: String, version: Int32), secondary: (code: String, version: Int32)?) in
         let (primary, secondary) = getLocalization(transaction)
         return ((primary.code, primary.version), secondary.flatMap({ ($0.code, $0.version) }))

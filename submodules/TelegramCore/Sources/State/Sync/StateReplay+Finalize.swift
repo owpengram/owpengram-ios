@@ -404,6 +404,11 @@ extension ReplayContext {
     /// Fire-and-forget: queues a localization sync when a pack must be polled; otherwise applies the differences,
     /// oldest first, in an account-manager transaction.
     func applyLangPackDifferences() {
+        // OwpenGram: a background account's langpack updates come from its own
+        // server; the shared localization follows the active account only.
+        if !OwpengramLocalization.mayUpdate(postbox: self.postbox) {
+            return
+        }
         if !pollLangPacks.isEmpty {
             addSynchronizeLocalizationUpdatesOperation(transaction: transaction)
         } else {

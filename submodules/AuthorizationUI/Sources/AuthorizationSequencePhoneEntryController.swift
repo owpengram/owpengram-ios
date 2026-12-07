@@ -35,6 +35,13 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     private let back: () -> Void
     
     private var currentData: (Int32, String?, String)?
+
+    // OwpenGram: email sign-in, shown first when the server advertises it (help.getAppConfig
+    // `email_signup_enabled`, like desktop and Android).
+    private let owpengramEmailSignupDisposable = MetaDisposable()
+    private var owpengramEmailSignupEnabled = false
+    private var owpengramEmailEntryShown = false
+    private var owpengramDidAppear = false
         
     var codeNode: ASDisplayNode {
         return self.controllerNode.codeNode
@@ -98,9 +105,27 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
             self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: presentationData.strings.Common_Back, target: self, action: #selector(self.cancelPressed))
         }
 
-        // OwpenGram: self-hosted servers also sign in by email.
+        // OwpenGram: a self-hosted server that has email sign-in enabled opens the email screen first; the
+        // phone number stays one Back away. The Email button is only shown when the server allows it.
         if let account, OwpengramServers.server(accountBasePath: account.basePath) != nil {
-            self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))
+            self.owpengramEmailSignupDisposable.set((requestAppConfiguration(network: account.network, hash: 0)
+            |> map { result -> Bool in
+                if case let .updated(data, _) = result, let enabled = data["email_signup_enabled"] as? Bool {
+                    return enabled
+                }
+                return false
+            }
+            |> `catch` { _ -> Signal<Bool, NoError> in
+                return .single(false)
+            }
+            |> deliverOnMainQueue).startStrict(next: { [weak self] enabled in
+                guard let self, enabled else {
+                    return
+                }
+                self.owpengramEmailSignupEnabled = true
+                self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))
+                self.owpengramShowEmailEntryIfNeeded()
+            }))
         }
         
         if let countriesConfiguration {
@@ -114,6 +139,21 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     
     deinit {
         self.termsDisposable.dispose()
+        self.owpengramEmailSignupDisposable.dispose()
+    }
+
+    private func owpengramShowEmailEntryIfNeeded() {
+        guard self.owpengramEmailSignupEnabled, self.owpengramDidAppear, !self.owpengramEmailEntryShown, !self.inProgress else {
+            return
+        }
+        guard let navigationController = self.navigationController as? NavigationController, navigationController.topViewController === self else {
+            return
+        }
+        if let currentData = self.currentData, !currentData.2.isEmpty {
+            return
+        }
+        self.owpengramEmailEntryShown = true
+        self.owpengramEmailPressed()
     }
     
     @objc private func cancelPressed() {
@@ -365,6 +405,8 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         if !self.animatingIn {
             self.controllerNode.activateInput()
         }
+        self.owpengramDidAppear = true
+        self.owpengramShowEmailEntryIfNeeded()
     }
     
     override public func viewWillDisappear(_ animated: Bool) {

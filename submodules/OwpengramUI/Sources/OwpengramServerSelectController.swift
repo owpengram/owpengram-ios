@@ -266,75 +266,216 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
     return controller
 }
 
-/// Add a server from host:port. Its key, home DC and name always come from the server itself
-/// (`/owpengram/server-info`), never from user input or a link.
+// OwpenGram: Add Server, like Android's AddServerFragment. Typing host:port is enough: the server's
+// key, DC, name and description are fetched from `/owpengram/server-info` while you type and shown
+// below. Everything fetched stays editable, and a server that doesn't answer can be filled in by hand
+// (name + DC id + RSA key). An `owpg://addserver` link only ever pre-fills host and port.
 public func owpengramAddServerController(sharedContext: SharedAccountContext, rootPath: String, initialHost: String?, initialPort: Int32?, completion: @escaping (OwpengramServer) -> Void, iconUpdated: (() -> Void)? = nil) -> ViewController {
+    enum FetchStatus {
+        case idle
+        case fetching
+        case fetched
+        case failed
+    }
     final class State {
         var host: String
         var port: String
-        var fetching = false
+        var name = ""
+        var serverDescription = ""
+        var dcId = ""
+        var rsaPublicKey = ""
+        var hasIcon = false
+        var nameEdited = false
+        var descriptionEdited = false
+        var dcIdEdited = false
+        var rsaEdited = false
+        var status: FetchStatus = .idle
+        var fetchedAddress: String?
+        var fetchGeneration = 0
+        var saving = false
 
         init(host: String, port: String) {
             self.host = host
             self.port = port
         }
+
+        var trimmedHost: String {
+            return self.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        var resolvedPort: Int32 {
+            return Int32(self.port.trimmingCharacters(in: .whitespacesAndNewlines)) ?? OwpengramServers.owpengram.port
+        }
+
+        var address: String {
+            return "\(self.trimmedHost):\(self.resolvedPort)"
+        }
     }
     let state = State(host: initialHost ?? "", port: initialPort.flatMap { $0 > 0 ? "\($0)" : nil } ?? "")
     let statePromise = ValuePromise<Int>(0, ignoreRepeated: false)
+    let fetchDebounce = MetaDisposable()
 
     var dismissImpl: (() -> Void)?
     var presentControllerImpl: ((ViewController) -> Void)?
 
-    let arguments = OwpengramAddServerArguments(updateHost: { text in
-        state.host = text
-        statePromise.set(0)
-    }, updatePort: { text in
-        state.port = text
-        statePromise.set(0)
-    })
+    // Fills every field the user hasn't edited from the server's answer.
+    let apply: (OwpengramServers.FetchedServerInfo) -> Void = { info in
+        if !state.nameEdited {
+            state.name = info.name
+        }
+        if !state.descriptionEdited {
+            state.serverDescription = info.serverDescription
+        }
+        if !state.dcIdEdited {
+            state.dcId = info.dcId > 0 ? "\(info.dcId)" : ""
+        }
+        if !state.rsaEdited {
+            state.rsaPublicKey = info.rsaPublicKey
+        }
+        state.hasIcon = info.hasIcon
+    }
 
-    let submit: () -> Void = {
-        let host = state.host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let port = Int32(state.port.trimmingCharacters(in: .whitespacesAndNewlines)) ?? OwpengramServers.owpengram.port
-        if host.isEmpty || state.fetching {
+    let fetch: () -> Void = {
+        let host = state.trimmedHost
+        let port = state.resolvedPort
+        let address = state.address
+        guard !host.isEmpty, port > 0 else {
+            state.status = .idle
+            state.fetchedAddress = nil
+            statePromise.set(0)
             return
         }
-        state.fetching = true
+        state.fetchGeneration += 1
+        let generation = state.fetchGeneration
+        state.status = .fetching
         statePromise.set(0)
         OwpengramServers.fetchServerInfo(host: host, port: port, completion: { info in
-            state.fetching = false
-            statePromise.set(0)
-            guard let info else {
-                let presentationData = sharedContext.currentPresentationData.with { $0 }
-                presentControllerImpl?(textAlertController(sharedContext: sharedContext, title: "Server Unreachable", text: "Couldn't get the server details from \(host):\(port). Check the address and that the server is online.", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]))
+            guard generation == state.fetchGeneration else {
                 return
             }
-            let server = OwpengramServer(
-                id: OwpengramServers.makeCustomServerId(),
-                name: info.name.isEmpty ? host : info.name,
-                host: host,
-                port: port,
-                serverDescription: info.serverDescription,
-                rsaPublicKey: info.rsaPublicKey,
-                isTelegram: false,
-                mainDcId: info.dcId
-            )
-            OwpengramServers.addOrUpdateCustomServer(server, rootPath: rootPath)
-            OwpengramServerIcons.refreshIcon(server: server, rootPath: rootPath, hasIcon: info.hasIcon, completion: { changed in
+            if let info {
+                apply(info)
+                state.status = .fetched
+                state.fetchedAddress = address
+            } else {
+                state.status = .failed
+                state.fetchedAddress = nil
+            }
+            statePromise.set(0)
+        })
+    }
+
+    // Re-fetch shortly after the address stops changing.
+    let addressChanged: () -> Void = {
+        state.fetchGeneration += 1
+        state.status = state.trimmedHost.isEmpty ? .idle : .fetching
+        state.fetchedAddress = nil
+        statePromise.set(0)
+        if state.trimmedHost.isEmpty {
+            fetchDebounce.set(nil)
+            return
+        }
+        fetchDebounce.set((Signal<Void, NoError>.single(Void()) |> delay(0.7, queue: .mainQueue())).startStrict(next: { _ in
+            fetch()
+        }))
+    }
+
+    let arguments = OwpengramAddServerArguments(updateHost: { text in
+        state.host = text
+        addressChanged()
+    }, updatePort: { text in
+        state.port = text
+        addressChanged()
+    }, updateName: { text in
+        state.name = text
+        state.nameEdited = true
+        statePromise.set(0)
+    }, updateDescription: { text in
+        state.serverDescription = text
+        state.descriptionEdited = true
+        statePromise.set(0)
+    }, updateDcId: { text in
+        state.dcId = text
+        state.dcIdEdited = true
+        statePromise.set(0)
+    }, updateRsaPublicKey: { text in
+        state.rsaPublicKey = text
+        state.rsaEdited = true
+        statePromise.set(0)
+    }, retry: {
+        fetch()
+    })
+
+    let save: () -> Void = {
+        let host = state.trimmedHost
+        let port = state.resolvedPort
+        let rsa = state.rsaPublicKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let presentationData = sharedContext.currentPresentationData.with { $0 }
+        guard rsa.contains("BEGIN RSA PUBLIC KEY"), rsa.contains("END RSA PUBLIC KEY") else {
+            presentControllerImpl?(textAlertController(sharedContext: sharedContext, title: "Security Key Missing", text: "Couldn't get the server's RSA public key from \(host):\(port). Check the address and that the server is online, or paste the key under Advanced.", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]))
+            return
+        }
+        let name = state.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let server = OwpengramServer(
+            id: OwpengramServers.makeCustomServerId(),
+            name: name.isEmpty ? host : name,
+            host: host,
+            port: port,
+            serverDescription: state.serverDescription.trimmingCharacters(in: .whitespacesAndNewlines),
+            rsaPublicKey: rsa,
+            isTelegram: false,
+            mainDcId: Int32(state.dcId.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        )
+        OwpengramServers.addOrUpdateCustomServer(server, rootPath: rootPath)
+        if state.hasIcon {
+            OwpengramServerIcons.refreshIcon(server: server, rootPath: rootPath, hasIcon: true, completion: { changed in
                 if changed {
                     iconUpdated?()
                 }
             })
-            completion(server)
-            dismissImpl?()
+        }
+        completion(server)
+        dismissImpl?()
+    }
+
+    let submit: () -> Void = {
+        if state.trimmedHost.isEmpty || state.saving {
+            return
+        }
+        // Fields for this exact address are ready (fetched or typed in): save at once.
+        let haveKey = state.rsaPublicKey.contains("BEGIN RSA PUBLIC KEY")
+        if state.fetchedAddress == state.address || (haveKey && state.rsaEdited) {
+            save()
+            return
+        }
+        // Otherwise fetch now and save with whatever comes back.
+        state.saving = true
+        state.fetchGeneration += 1
+        let generation = state.fetchGeneration
+        let address = state.address
+        state.status = .fetching
+        statePromise.set(0)
+        OwpengramServers.fetchServerInfo(host: state.trimmedHost, port: state.resolvedPort, completion: { info in
+            state.saving = false
+            if generation == state.fetchGeneration {
+                if let info {
+                    apply(info)
+                    state.status = .fetched
+                    state.fetchedAddress = address
+                } else {
+                    state.status = .failed
+                }
+            }
+            statePromise.set(0)
+            save()
         })
     }
 
     let signal = combineLatest(queue: .mainQueue(), sharedContext.presentationData, statePromise.get())
     |> map { presentationData, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        let canSubmit = !state.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let canSubmit = !state.trimmedHost.isEmpty
         let rightButton: ItemListNavigationButton
-        if state.fetching {
+        if state.saving {
             rightButton = ItemListNavigationButton(content: .none, style: .activity, enabled: true, action: {})
         } else {
             rightButton = ItemListNavigationButton(content: .text(presentationData.strings.Common_Done), style: .bold, enabled: canSubmit, action: {
@@ -342,18 +483,40 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
             })
         }
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("Add Server"), leftNavigationButton: nil, rightNavigationButton: rightButton, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        let entries: [OwpengramAddServerEntry] = [
-            .header("SERVER ADDRESS"),
+
+        var entries: [OwpengramAddServerEntry] = [
+            .addressHeader("SERVER ADDRESS"),
             .host(state.host),
-            .port(state.port),
-            .info("Enter the address of an OwpenGram server. Its name and security key are fetched from the server itself.")
+            .port(state.port)
         ]
+        switch state.status {
+        case .idle:
+            entries.append(.addressInfo("Enter the address of an OwpenGram server. Its name, security key and DC are filled in from the server automatically.", .generic, false))
+        case .fetching:
+            entries.append(.addressInfo("Getting the server details…", .generic, true))
+        case .fetched:
+            entries.append(.addressInfo("Server found. The details below came from the server, you can change them.", .constructive, false))
+        case .failed:
+            entries.append(.addressInfo("The server didn't answer at this address. Check it, or fill in the name and the fields under Advanced by hand.", .destructive, false))
+            entries.append(.retry("Try Again"))
+        }
+        entries.append(.serverHeader("SERVER"))
+        entries.append(.name(state.name))
+        entries.append(.serverDescription(state.serverDescription))
+        entries.append(.advancedHeader("ADVANCED"))
+        entries.append(.dcId(state.dcId))
+        entries.append(.rsaPublicKey(state.rsaPublicKey))
+        entries.append(.advancedInfo("Filled in automatically. Change them only for a server that doesn't publish its details, or to pin the security key yourself."))
+
         let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: entries, style: .blocks, focusItemTag: OwpengramAddServerTag.host, animateChanges: false)
         return (controllerState, (listState, arguments))
     }
 
     let presentationData = sharedContext.currentPresentationData.with { $0 }
     let controller = ItemListController(presentationData: ItemListPresentationData(presentationData), updatedPresentationData: sharedContext.presentationData |> map(ItemListPresentationData.init(_:)), state: signal, tabBarItem: nil)
+    controller.didDisappear = { _ in
+        fetchDebounce.set(nil)
+    }
     dismissImpl = { [weak controller] in
         if let navigationController = controller?.navigationController as? NavigationController, navigationController.viewControllers.count > 1 {
             let _ = navigationController.popViewController(animated: true)
@@ -364,16 +527,29 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
     presentControllerImpl = { [weak controller] c in
         controller?.present(c, in: .window(.root))
     }
+    if !state.trimmedHost.isEmpty {
+        fetch()
+    }
     return controller
 }
 
 private final class OwpengramAddServerArguments {
     let updateHost: (String) -> Void
     let updatePort: (String) -> Void
+    let updateName: (String) -> Void
+    let updateDescription: (String) -> Void
+    let updateDcId: (String) -> Void
+    let updateRsaPublicKey: (String) -> Void
+    let retry: () -> Void
 
-    init(updateHost: @escaping (String) -> Void, updatePort: @escaping (String) -> Void) {
+    init(updateHost: @escaping (String) -> Void, updatePort: @escaping (String) -> Void, updateName: @escaping (String) -> Void, updateDescription: @escaping (String) -> Void, updateDcId: @escaping (String) -> Void, updateRsaPublicKey: @escaping (String) -> Void, retry: @escaping () -> Void) {
         self.updateHost = updateHost
         self.updatePort = updatePort
+        self.updateName = updateName
+        self.updateDescription = updateDescription
+        self.updateDcId = updateDcId
+        self.updateRsaPublicKey = updateRsaPublicKey
+        self.retry = retry
     }
 }
 
@@ -389,25 +565,67 @@ private enum OwpengramAddServerTag: ItemListItemTag {
 }
 
 private enum OwpengramAddServerEntry: ItemListNodeEntry {
-    case header(String)
+    case addressHeader(String)
     case host(String)
     case port(String)
-    case info(String)
+    case addressInfo(String, ItemListActivityTextItem.TextColor, Bool)
+    case retry(String)
+    case serverHeader(String)
+    case name(String)
+    case serverDescription(String)
+    case advancedHeader(String)
+    case dcId(String)
+    case rsaPublicKey(String)
+    case advancedInfo(String)
 
     var section: ItemListSectionId {
-        return 0
+        switch self {
+        case .addressHeader, .host, .port, .addressInfo, .retry:
+            return 0
+        case .serverHeader, .name, .serverDescription:
+            return 1
+        case .advancedHeader, .dcId, .rsaPublicKey, .advancedInfo:
+            return 2
+        }
     }
 
     var stableId: Int32 {
         switch self {
-        case .header:
+        case .addressHeader:
             return 0
         case .host:
             return 1
         case .port:
             return 2
-        case .info:
+        case .addressInfo:
             return 3
+        case .retry:
+            return 4
+        case .serverHeader:
+            return 5
+        case .name:
+            return 6
+        case .serverDescription:
+            return 7
+        case .advancedHeader:
+            return 8
+        case .dcId:
+            return 9
+        case .rsaPublicKey:
+            return 10
+        case .advancedInfo:
+            return 11
+        }
+    }
+
+    static func ==(lhs: OwpengramAddServerEntry, rhs: OwpengramAddServerEntry) -> Bool {
+        switch (lhs, rhs) {
+        case let (.addressHeader(a), .addressHeader(b)), let (.host(a), .host(b)), let (.port(a), .port(b)), let (.retry(a), .retry(b)), let (.serverHeader(a), .serverHeader(b)), let (.name(a), .name(b)), let (.serverDescription(a), .serverDescription(b)), let (.advancedHeader(a), .advancedHeader(b)), let (.dcId(a), .dcId(b)), let (.rsaPublicKey(a), .rsaPublicKey(b)), let (.advancedInfo(a), .advancedInfo(b)):
+            return a == b
+        case let (.addressInfo(a, colorA, activityA), .addressInfo(b, colorB, activityB)):
+            return a == b && colorA == colorB && activityA == activityB
+        default:
+            return false
         }
     }
 
@@ -418,7 +636,7 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! OwpengramAddServerArguments
         switch self {
-        case let .header(text):
+        case let .addressHeader(text), let .serverHeader(text), let .advancedHeader(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
         case let .host(text):
             return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Host"), text: text, placeholder: "server.example.org or IP", type: .regular(capitalization: false, autocorrection: false), spacing: 16.0, tag: OwpengramAddServerTag.host, sectionId: self.section, textUpdated: { value in
@@ -428,7 +646,29 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
             return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Port"), text: text, placeholder: "\(OwpengramServers.owpengram.port)", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
                 arguments.updatePort(value)
             }, action: {})
-        case let .info(text):
+        case let .addressInfo(text, color, activity):
+            return ItemListActivityTextItem(displayActivity: activity, presentationData: presentationData, text: text, color: color, sectionId: self.section)
+        case let .retry(text):
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: text, kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+                arguments.retry()
+            })
+        case let .name(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Name"), text: text, placeholder: "Server name", type: .regular(capitalization: true, autocorrection: false), spacing: 16.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateName(value)
+            }, action: {})
+        case let .serverDescription(text):
+            return ItemListMultilineInputItem(presentationData: presentationData, systemStyle: .glass, text: text, placeholder: "Description", maxLength: nil, sectionId: self.section, style: .blocks, textUpdated: { value in
+                arguments.updateDescription(value)
+            })
+        case let .dcId(text):
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "DC ID"), text: text, placeholder: "1", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
+                arguments.updateDcId(value)
+            }, action: {})
+        case let .rsaPublicKey(text):
+            return ItemListMultilineInputItem(presentationData: presentationData, systemStyle: .glass, text: text, placeholder: "-----BEGIN RSA PUBLIC KEY-----", maxLength: nil, sectionId: self.section, style: .blocks, capitalization: false, autocorrection: false, textUpdated: { value in
+                arguments.updateRsaPublicKey(value)
+            })
+        case let .advancedInfo(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         }
     }

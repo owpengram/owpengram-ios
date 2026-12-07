@@ -95,7 +95,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     /// it; the app then rebuilds the login flow on it, which goes straight to phone entry.
     private func owpengramStartAuth(server: OwpengramServer) {
         if server.isTelegram && !self.otherAccountPhoneNumbers.1.isEmpty && OwpengramServers.telegramAccountLimitReached {
-            self.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "You've reached the limit of Telegram accounts. Log out of one of them first, or add an account on another server.", actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            (self.topViewController as? ViewController)?.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "You've reached the limit of Telegram accounts. Log out of one of them first, or add an account on another server.", actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
             return
         }
         let rootPath = self.account.rootPath

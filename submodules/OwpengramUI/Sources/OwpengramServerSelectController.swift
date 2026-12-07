@@ -12,10 +12,17 @@ import AlertUI
 // OwpenGram: the server picker shown before phone entry (first account and "Add Account"),
 // the iOS counterpart of desktop `intro/intro_server_select.cpp` and Android `ServerSelectFragment`.
 
-private enum OwpengramPingState: Equatable {
+enum OwpengramPingState: Equatable {
     case pending
     case online(Int)
     case offline
+}
+
+let owpengramOnlineColor = UIColor(rgb: 0x34C759)
+
+/// What the picker shows under a server's name: its address only (the description is on the server's details).
+func owpengramServerAddress(_ server: OwpengramServer) -> String {
+    return "\(server.host):\(server.port)"
 }
 
 private final class OwpengramServerSelectArguments {
@@ -99,7 +106,7 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
             let labelStyle: ItemListDisclosureLabelStyle
             switch ping {
             case .online:
-                labelStyle = .coloredText(UIColor(rgb: 0x34C759))
+                labelStyle = .coloredText(owpengramOnlineColor)
             case .offline:
                 labelStyle = .coloredText(presentationData.theme.list.itemDestructiveColor)
             case .pending, .none:
@@ -133,15 +140,7 @@ private func owpengramServerSelectEntries(servers: [OwpengramServer], rootPath: 
     var entries: [OwpengramServerSelectEntry] = []
     entries.append(.header("SERVERS"))
     for (index, server) in servers.enumerated() {
-        let detail: String
-        if server.isTelegram {
-            detail = "Official Telegram cloud"
-        } else if server.serverDescription.isEmpty {
-            detail = "\(server.host):\(server.port)"
-        } else {
-            detail = "\(server.host):\(server.port) · \(server.serverDescription)"
-        }
-        entries.append(.server(Int32(index), server, OwpengramServerIcons.icon(server: server, rootPath: rootPath), pings[server.id], detail))
+        entries.append(.server(Int32(index), server, OwpengramServerIcons.icon(server: server, rootPath: rootPath), pings[server.id], owpengramServerAddress(server)))
     }
     entries.append(.add("Add Server…"))
     entries.append(.info("OwpenGram works with any OwpenGram server. Choose the public OwpenGram server, sign in to official Telegram, or add a server by its address."))
@@ -157,7 +156,6 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
     var activePings: [OwpengramServerPing] = []
 
     var pushControllerImpl: ((ViewController) -> Void)?
-    var presentControllerImpl: ((ViewController) -> Void)?
 
     let updatePing: (String, OwpengramPingState) -> Void = { id, state in
         let updated = pingsValue.modify { current in
@@ -191,20 +189,24 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
         }
     }
 
-    // Name, description and icon of custom servers follow what their admins set (cosmetic only: the key, home DC
-    // and address stay as added), like Android `refreshServerIdentities` and desktop.
+    // Name, description and icon of OwpenGram servers (built-in and custom) follow what their admins set (cosmetic
+    // only: the key, home DC and address stay as added), like Android `refreshServerIdentities` and desktop.
     var identityRefreshStarted = false
     let refreshIdentities: () -> Void = {
         if identityRefreshStarted {
             return
         }
         identityRefreshStarted = true
-        for server in OwpengramServers.customServers(rootPath: rootPath) {
+        for server in OwpengramServers.allServers(rootPath: rootPath) where !server.isTelegram {
             OwpengramServers.fetchServerInfo(host: server.host, port: server.port, completion: { info in
                 guard let info else {
                     return
                 }
-                if var current = OwpengramServers.customServers(rootPath: rootPath).first(where: { $0.id == server.id }) {
+                if server.isBuiltIn {
+                    if OwpengramServerIcons.setBuiltInIdentity(serverId: server.id, name: info.name, serverDescription: info.serverDescription, rootPath: rootPath) {
+                        reloadPromise.set(0)
+                    }
+                } else if var current = OwpengramServers.customServers(rootPath: rootPath).first(where: { $0.id == server.id }) {
                     let name = info.name.isEmpty ? current.host : info.name
                     if current.name != name || current.serverDescription != info.serverDescription {
                         current.name = name
@@ -223,22 +225,11 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
     }
 
     let arguments = OwpengramServerSelectArguments(select: { server in
-        if server.isBuiltIn {
+        pushControllerImpl?(owpengramServerInfoController(sharedContext: sharedContext, rootPath: rootPath, server: server, connect: {
             selected(server)
-            return
-        }
-        let presentationData = sharedContext.currentPresentationData.with { $0 }
-        presentControllerImpl?(textAlertController(sharedContext: sharedContext, title: server.name, text: "\(server.host):\(server.port)", actions: [
-            TextAlertAction(type: .defaultAction, title: "Connect", action: {
-                selected(server)
-            }),
-            TextAlertAction(type: .destructiveAction, title: "Remove Server", action: {
-                OwpengramServers.removeCustomServer(id: server.id, rootPath: rootPath)
-                OwpengramServerIcons.removeIcon(serverId: server.id, rootPath: rootPath)
-                reloadPromise.set(0)
-            }),
-            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {})
-        ], actionLayout: .vertical))
+        }, removed: {
+            reloadPromise.set(0)
+        }))
     }, addServer: {
         let controller = owpengramAddServerController(sharedContext: sharedContext, rootPath: rootPath, initialHost: nil, initialPort: nil, completion: { _ in
             reloadPromise.set(0)
@@ -251,7 +242,7 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
 
     let signal = combineLatest(queue: .mainQueue(), sharedContext.presentationData, reloadPromise.get(), pingsPromise.get())
     |> map { presentationData, _, pings -> (ItemListControllerState, (ItemListNodeState, Any)) in
-        let servers = OwpengramServers.allServers(rootPath: rootPath)
+        let servers = OwpengramServers.allServers(rootPath: rootPath).map { OwpengramServerIcons.displayServer($0, rootPath: rootPath) }
         var leftButton: ItemListNavigationButton?
         if let cancel {
             leftButton = ItemListNavigationButton(content: .text(presentationData.strings.Common_Cancel), style: .regular, enabled: true, action: {
@@ -267,9 +258,6 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
     let controller = ItemListController(presentationData: ItemListPresentationData(presentationData), updatedPresentationData: sharedContext.presentationData |> map(ItemListPresentationData.init(_:)), state: signal, tabBarItem: nil)
     pushControllerImpl = { [weak controller] c in
         (controller?.navigationController as? NavigationController)?.pushViewController(c)
-    }
-    presentControllerImpl = { [weak controller] c in
-        controller?.present(c, in: .window(.root))
     }
     controller.didAppear = { _ in
         runPings()

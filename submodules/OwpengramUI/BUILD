@@ -19,6 +19,7 @@ swift_library(
         "//submodules/PresentationDataUtils:PresentationDataUtils",
         "//submodules/AlertUI:AlertUI",
         "//submodules/AppBundle:AppBundle",
+        "//submodules/TextFormat:TextFormat",
     ],
     visibility = [
         "//visibility:public",

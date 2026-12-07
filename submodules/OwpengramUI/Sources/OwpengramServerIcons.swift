@@ -5,9 +5,9 @@ import AppBundle
 import TelegramCore
 
 // OwpenGram: server icons in the server picker, like Android `ServerSelectFragment.serverLogo` and the desktop
-// picker. Built-in servers use the bundled logos; a custom server uses the icon its admin set
-// (GET host:port/owpengram/server-icon, kept under rootPath/owpengram_server_logos); a server with neither gets a
-// coloured initial.
+// picker. A server's icon is the one its admin set (GET host:port/owpengram/server-icon, kept under
+// rootPath/owpengram_server_logos); without one the built-in servers use the bundled logos and the others get a
+// coloured initial. Telegram always uses the bundled logo.
 public enum OwpengramServerIcons {
     static let size = CGSize(width: 30.0, height: 30.0)
     private static let maxIconBytes = 2 * 1024 * 1024
@@ -35,7 +35,7 @@ public enum OwpengramServerIcons {
         let path = iconPath(rootPath: rootPath, serverId: server.id)
         var cacheKey = "\(server.id)|\(server.name)"
         var storedImagePath: String?
-        if bundledName == nil, let attributes = try? FileManager.default.attributesOfItem(atPath: path), let date = attributes[.modificationDate] as? Date {
+        if !server.isTelegram, let attributes = try? FileManager.default.attributesOfItem(atPath: path), let date = attributes[.modificationDate] as? Date {
             storedImagePath = path
             cacheKey += "|\(date.timeIntervalSince1970)"
         }
@@ -44,9 +44,9 @@ public enum OwpengramServerIcons {
         }
 
         var result: UIImage?
-        if let bundledName, let image = UIImage(bundleImageName: bundledName) {
+        if let storedImagePath, let image = UIImage(contentsOfFile: storedImagePath) {
             result = roundImage(image)
-        } else if let storedImagePath, let image = UIImage(contentsOfFile: storedImagePath) {
+        } else if let bundledName, let image = UIImage(bundleImageName: bundledName) {
             result = roundImage(image)
         }
         if result == nil {
@@ -99,6 +99,50 @@ public enum OwpengramServerIcons {
             }
         })
         task.resume()
+    }
+
+    // MARK: - Built-in server identity
+
+    // The name and description the built-in OwpenGram server's admin set, applied over the compiled-in ones
+    // (Android `writeBuiltinIdentity`). Custom servers keep theirs in the custom server list.
+    private static func builtInIdentityPath(rootPath: String) -> String {
+        return rootPath + "/owpengram_builtin_identity.json"
+    }
+
+    private static func builtInIdentities(rootPath: String) -> [String: [String: String]] {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: builtInIdentityPath(rootPath: rootPath))) else {
+            return [:]
+        }
+        return (try? JSONDecoder().decode([String: [String: String]].self, from: data)) ?? [:]
+    }
+
+    /// `server` with the name and description its admin set, for display.
+    static func displayServer(_ server: OwpengramServer, rootPath: String) -> OwpengramServer {
+        guard server.isBuiltIn, !server.isTelegram, let identity = builtInIdentities(rootPath: rootPath)[server.id] else {
+            return server
+        }
+        var result = server
+        if let name = identity["name"], !name.isEmpty {
+            result.name = name
+        }
+        if let serverDescription = identity["description"], !serverDescription.isEmpty {
+            result.serverDescription = serverDescription
+        }
+        return result
+    }
+
+    /// Returns whether the stored identity changed.
+    static func setBuiltInIdentity(serverId: String, name: String, serverDescription: String, rootPath: String) -> Bool {
+        var identities = builtInIdentities(rootPath: rootPath)
+        let updated = ["name": name, "description": serverDescription]
+        if identities[serverId] == updated {
+            return false
+        }
+        identities[serverId] = updated
+        guard let data = try? JSONEncoder().encode(identities) else {
+            return false
+        }
+        return (try? data.write(to: URL(fileURLWithPath: builtInIdentityPath(rootPath: rootPath)), options: .atomic)) != nil
     }
 
     static func removeIcon(serverId: String, rootPath: String) {

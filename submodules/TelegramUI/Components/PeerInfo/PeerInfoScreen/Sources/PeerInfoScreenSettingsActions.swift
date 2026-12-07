@@ -241,6 +241,10 @@ extension PeerInfoScreenNode {
                     }
                 }
                 
+                // OwpenGram: Telegram's limit counts only Telegram accounts and is checked when Telegram is picked;
+                // here only the cap on all accounts applies.
+                OwpengramServers.telegramAccountLimitReached = OwpengramServers.isTelegramAccountLimitReached(currentBasePath: strongSelf.context.account.basePath, currentIsPremium: accountAndPeer?.1.isPremium == true, currentIsTesting: strongSelf.context.account.testingEnvironment, others: accountsAndPeers.map { (basePath: $0.0.account.basePath, isPremium: $0.1.isPremium, isTesting: $0.0.account.testingEnvironment) })
+                count = (1 + accountsAndPeers.count) >= OwpengramServers.maxTotalAccounts ? maximumAvailableAccounts : 0
                 if count >= maximumAvailableAccounts {
                     var replaceImpl: ((ViewController) -> Void)?
                     let controller = PremiumLimitScreen(context: strongSelf.context, subject: .accounts, count: Int32(count), action: {

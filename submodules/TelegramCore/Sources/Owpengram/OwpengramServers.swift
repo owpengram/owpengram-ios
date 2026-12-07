@@ -244,6 +244,101 @@ public enum OwpengramServers {
         return components.url
     }
 
+    // MARK: - Account limits
+
+    /// Hard cap on logged-in accounts of all servers (desktop `kMaxTotalAccounts`).
+    public static let maxTotalAccounts = 50
+
+    private static let limitLock = NSLock()
+    private static var telegramLimitReachedValue = false
+
+    /// Set when "Add Account" starts: whether one more Telegram account would exceed Telegram's limit. The server
+    /// picker reads it when Telegram is picked; other servers have no limit but `maxTotalAccounts`.
+    public static var telegramAccountLimitReached: Bool {
+        get {
+            limitLock.lock()
+            defer { limitLock.unlock() }
+            return telegramLimitReachedValue
+        }
+        set {
+            limitLock.lock()
+            telegramLimitReachedValue = newValue
+            limitLock.unlock()
+        }
+    }
+
+    /// Telegram's 3 (4 with Premium on any Telegram account) counts only Telegram production accounts.
+    public static func isTelegramAccountLimitReached(currentBasePath: String, currentIsPremium: Bool, currentIsTesting: Bool, others: [(basePath: String, isPremium: Bool, isTesting: Bool)]) -> Bool {
+        var maximum = 3
+        var count = 0
+        if !currentIsTesting && server(accountBasePath: currentBasePath) == nil {
+            count += 1
+            if currentIsPremium {
+                maximum = 4
+            }
+        }
+        for other in others where !other.isTesting && server(accountBasePath: other.basePath) == nil {
+            count += 1
+            if other.isPremium {
+                maximum = 4
+            }
+        }
+        return count >= maximum
+    }
+
+    // MARK: - Email sign-in
+
+    // An email login on a self-hosted server goes through the normal auth.sendCode/signIn/signUp as a synthetic
+    // "888…" phone. Keep in sync with the server (internal/domain/emailphone.go) and desktop
+    // (core/email_signup_phone.cpp): letters and digits pass through, a few punctuation characters become
+    // 'q' + digit.
+    private static let emailPhonePrefix = "888"
+    private static let emailEscapes: [Character: Character] = ["@": "0", ".": "1", "-": "2", "_": "3", "+": "4", "q": "5"]
+
+    public static func encodeEmailSignupPhone(_ email: String) -> String? {
+        let normalized = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if normalized.isEmpty || !normalized.contains("@") {
+            return nil
+        }
+        var body = ""
+        for ch in normalized {
+            if (ch >= "a" && ch <= "z" && ch != "q") || (ch >= "0" && ch <= "9") {
+                body.append(ch)
+            } else if let digit = emailEscapes[ch] {
+                body.append("q")
+                body.append(digit)
+            } else {
+                return nil
+            }
+        }
+        return emailPhonePrefix + body
+    }
+
+    public static func decodeEmailSignupPhone(_ phone: String) -> String? {
+        let lower = phone.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard lower.hasPrefix(emailPhonePrefix) else {
+            return nil
+        }
+        let body = Array(lower.dropFirst(emailPhonePrefix.count))
+        var email = ""
+        var index = 0
+        while index < body.count {
+            let ch = body[index]
+            if ch != "q" {
+                email.append(ch)
+                index += 1
+                continue
+            }
+            index += 1
+            guard index < body.count, let decoded = emailEscapes.first(where: { $0.value == body[index] })?.key else {
+                return nil
+            }
+            email.append(decoded)
+            index += 1
+        }
+        return email.contains("@") ? email : nil
+    }
+
     // MARK: - Client credentials
 
     /// api_id/api_hash to send from an account: the real pair only to official Telegram.

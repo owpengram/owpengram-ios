@@ -94,6 +94,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     /// The network of an auth record is built for one server, so picking a server starts a new auth record bound to
     /// it; the app then rebuilds the login flow on it, which goes straight to phone entry.
     private func owpengramStartAuth(server: OwpengramServer) {
+        if server.isTelegram && !self.otherAccountPhoneNumbers.1.isEmpty && OwpengramServers.telegramAccountLimitReached {
+            self.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: "You've reached the limit of Telegram accounts. Log out of one of them first, or add an account on another server.", actions: [TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+            return
+        }
         let rootPath = self.account.rootPath
         let testingEnvironment = self.account.testingEnvironment
         let _ = (self.sharedContext.accountManager.transaction { transaction -> Void in
@@ -768,7 +772,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                 strongSelf.sharedContext.applicationBindings.openUrl(url)
             }
         }
-        controller.updateData(number: formatPhoneNumber(number), email: email, codeType: type, nextType: nextType, timeout: timeout, termsOfService: termsOfService, previousCodeType: previousCodeType, isPrevious: isPrevious)
+        controller.updateData(number: OwpengramServers.decodeEmailSignupPhone(number) ?? formatPhoneNumber(number), email: email, codeType: type, nextType: nextType, timeout: timeout, termsOfService: termsOfService, previousCodeType: previousCodeType, isPrevious: isPrevious)
         return controller
     }
     

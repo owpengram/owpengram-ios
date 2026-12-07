@@ -350,11 +350,19 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_Support, icon: PresentationResourcesSettings.support, action: {
         interaction.openSettings(.support)
     }))
-    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 1, text: presentationData.strings.Settings_FAQ, icon: PresentationResourcesSettings.faq, action: {
-        interaction.openSettings(.faq)
-    }))
-    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_Tips, icon: PresentationResourcesSettings.tips, action: {
-        interaction.openSettings(.tips)
+    // OwpenGram: Telegram's FAQ and Tips only on Telegram accounts; an OwpenGram row (version, source) everywhere.
+    let isSelfHostedAccount = OwpengramServers.server(accountBasePath: context.account.basePath) != nil
+    if !isSelfHostedAccount {
+        items[.support]!.append(PeerInfoScreenDisclosureItem(id: 1, text: presentationData.strings.Settings_FAQ, icon: PresentationResourcesSettings.faq, action: {
+            interaction.openSettings(.faq)
+        }))
+        items[.support]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_Tips, icon: PresentationResourcesSettings.tips, action: {
+            interaction.openSettings(.tips)
+        }))
+    }
+    let owpengramVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    items[.support]!.append(PeerInfoScreenDisclosureItem(id: 3, label: .text(owpengramVersion), text: "OwpenGram", icon: PresentationResourcesSettings.faq, action: {
+        context.sharedContext.applicationBindings.openUrl("https://github.com/owpengram/owpengram-server")
     }))
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []

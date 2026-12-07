@@ -13,6 +13,7 @@ import PhoneNumberFormat
 import DebugSettingsUI
 import MessageUI
 import AuthenticationServices
+import OwpengramUI
 
 public final class AuthorizationSequencePhoneEntryController: ViewController, MFMailComposeViewControllerDelegate, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     private var controllerNode: AuthorizationSequencePhoneEntryControllerNode {
@@ -94,6 +95,11 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
             self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: "___close", style: .plain, target: self, action: #selector(self.cancelPressed))
         }
         
+        // OwpenGram: self-hosted servers also sign in by email.
+        if let account, OwpengramServers.server(accountBasePath: account.basePath) != nil {
+            self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))
+        }
+        
         if let countriesConfiguration {
             AuthorizationSequenceCountrySelectionController.setupCountryCodes(countries: countriesConfiguration.countries, codesByPrefix: countriesConfiguration.countriesByPrefix)
         }
@@ -109,6 +115,16 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     
     @objc private func cancelPressed() {
         self.back()
+    }
+    
+    @objc private func owpengramEmailPressed() {
+        let controller = owpengramEmailEntryController(sharedContext: self.sharedContext, completion: { [weak self] number in
+            guard let self else {
+                return
+            }
+            self.loginWithNumber?(number, self.controllerNode.syncContacts)
+        })
+        (self.navigationController as? NavigationController)?.pushViewController(controller)
     }
     
     func updateNavigationItems() {
@@ -389,7 +405,13 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         if !number.isEmpty {
             let logInNumber = cleanPhoneNumber(self.controllerNode.currentNumber, removePlus: true)
             var existing: (String, AccountRecordId)?
+            // OwpenGram: the same number may be logged in on different servers.
+            let owpengramScope = self.account.flatMap { OwpengramServers.scopeKey(accountBasePath: $0.basePath) } ?? ""
+            let owpengramRootPath = self.account?.rootPath
             for (number, id, isTestingEnvironment) in self.otherAccountPhoneNumbers.1 {
+                if let owpengramRootPath, (OwpengramServers.server(rootPath: owpengramRootPath, id: id)?.scopeKey ?? "") != owpengramScope {
+                    continue
+                }
                 if isTestingEnvironment == self.isTestingEnvironment && cleanPhoneNumber(number, removePlus: true) == logInNumber {
                     existing = (number, id)
                 }

@@ -360,9 +360,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             interaction.openSettings(.tips)
         }))
     }
-    let owpengramVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    let owpengramVersion = appVersion.isEmpty ? OwpengramServers.release : "\(appVersion)_\(OwpengramServers.release)"
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 3, label: .text(owpengramVersion), text: "OwpenGram", icon: PresentationResourcesSettings.faq, action: {
-        context.sharedContext.applicationBindings.openUrl("https://github.com/owpengram/owpengram-server")
+        context.sharedContext.applicationBindings.openUrl("https://github.com/owpengram/owpengram-ios")
     }))
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []

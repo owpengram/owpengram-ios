@@ -90,6 +90,10 @@ public struct OwpengramServer: Codable, Equatable {
 }
 
 public enum OwpengramServers {
+    /// OwpenGram release this build belongs to, shown next to the app version
+    /// in Settings ("13.2_O10", like Android). Bump on every O-release.
+    public static let release = "O10"
+
     public static let telegramServerId = "telegram"
     public static let owpengramServerId = "official"
 

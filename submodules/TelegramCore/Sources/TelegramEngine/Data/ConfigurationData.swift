@@ -235,11 +235,14 @@ public extension EngineConfiguration.SearchBots {
 public extension EngineConfiguration {
     struct Links {
         public var autologinToken: String?
+        public var meUrlPrefix: String?
 
         public init(
-            autologinToken: String?
+            autologinToken: String?,
+            meUrlPrefix: String? = nil
         ) {
             self.autologinToken = autologinToken
+            self.meUrlPrefix = meUrlPrefix
         }
     }
 }
@@ -247,7 +250,8 @@ public extension EngineConfiguration {
 public extension EngineConfiguration.Links {
     init(_ configuration: LinksConfiguration) {
         self.init(
-            autologinToken: configuration.autologinToken
+            autologinToken: configuration.autologinToken,
+            meUrlPrefix: configuration.meUrlPrefix
         )
     }
 }

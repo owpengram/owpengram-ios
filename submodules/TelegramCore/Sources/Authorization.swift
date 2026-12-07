@@ -142,6 +142,8 @@ func sendFirebaseAuthorizationCode(network: Network, phoneNumber: String, apiId:
 }
 
 public func sendAuthorizationCode(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, phoneNumber: String, apiId: Int32, apiHash: String, pushNotificationConfiguration: AuthorizationCodePushNotificationConfiguration?, firebaseSecretStream: Signal<[String: String], NoError>, syncContacts: Bool, disableAuthTokens: Bool = false, forcedPasswordSetupNotice: @escaping (Int32) -> (NoticeEntryKey, CodableEntry)?) -> Signal<SendAuthorizationCodeResult, AuthorizationCodeRequestError> {
+    // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+    let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: account.basePath, apiId: apiId, apiHash: apiHash)
     var cloudValue: [Data] = []
     if let list = NSUbiquitousKeyValueStore.default.object(forKey: "T_SLTokens") as? [String] {
         cloudValue = list.compactMap { string -> Data? in
@@ -540,6 +542,8 @@ private func internalResendAuthorizationCode(accountManager: AccountManager<Tele
 }
 
 public func resendAuthorizationCode(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, apiId: Int32, apiHash: String, firebaseSecretStream: Signal<[String: String], NoError>) -> Signal<Void, AuthorizationCodeRequestError> {
+    // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+    let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: account.basePath, apiId: apiId, apiHash: apiHash)
     return account.postbox.transaction { transaction -> Signal<Void, AuthorizationCodeRequestError> in
         if let state = transaction.getState() as? UnauthorizedAccountState {
             switch state.contents {

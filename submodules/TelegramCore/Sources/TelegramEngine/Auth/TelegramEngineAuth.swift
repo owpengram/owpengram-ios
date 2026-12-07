@@ -57,6 +57,8 @@ public extension TelegramEngineUnauthorized {
         }
         
         public func requestPasskeyLoginData(apiId: Int32, apiHash: String) -> Signal<String?, NoError> {
+            // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+            let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: self.account.basePath, apiId: apiId, apiHash: apiHash)
             return _internal_requestPasskeyLoginData(network: self.account.network, apiId: apiId, apiHash: apiHash)
         }
         

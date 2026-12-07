@@ -37,6 +37,8 @@ public enum RequestChangeAccountPhoneNumberVerificationError {
 }
 
 func _internal_requestChangeAccountPhoneNumberVerification(account: Account, apiId: Int32, apiHash: String, phoneNumber: String, pushNotificationConfiguration: AuthorizationCodePushNotificationConfiguration?, firebaseSecretStream: Signal<[String: String], NoError>) -> Signal<ChangeAccountPhoneNumberData, RequestChangeAccountPhoneNumberVerificationError> {
+    // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+    let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: account.basePath, apiId: apiId, apiHash: apiHash)
     var flags: Int32 = 0
     
     flags |= 1 << 5 //allowMissedCall
@@ -199,6 +201,8 @@ private func internalResendChangeAccountPhoneNumberVerification(account: Account
 }
 
 func _internal_requestNextChangeAccountPhoneNumberVerification(account: Account, phoneNumber: String, phoneCodeHash: String, apiId: Int32, apiHash: String, firebaseSecretStream: Signal<[String: String], NoError>) -> Signal<ChangeAccountPhoneNumberData, RequestChangeAccountPhoneNumberVerificationError> {
+    // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+    let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: account.basePath, apiId: apiId, apiHash: apiHash)
     return internalResendChangeAccountPhoneNumberVerification(account: account, phoneNumber: phoneNumber, phoneCodeHash: phoneCodeHash, apiId: apiId, apiHash: apiHash, firebaseSecretStream: firebaseSecretStream, reason: nil)
 }
 

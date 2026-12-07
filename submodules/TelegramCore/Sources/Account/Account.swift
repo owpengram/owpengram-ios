@@ -201,8 +201,12 @@ public class UnauthorizedAccount {
         // TCP connections on a network that blocks it.
         let prefetchedSelector: MTDatacenterAuthInfoSelector = network.engineKind == .rust ? .persistent : .ephemeralMain
         network.context.performBatchUpdates({
+            // OwpenGram: a self-hosted server is one machine behind every DC id, so only its home DC needs a key.
+            let owpengramSelfHosted = !(network.context.apiEnvironment.datacenterAddressOverrides?.isEmpty ?? true)
             var datacenterIds: [Int] = [1, 2]
-            if testingEnvironment {
+            if owpengramSelfHosted {
+                datacenterIds = [network.datacenterId]
+            } else if testingEnvironment {
                 datacenterIds = [3]
             } else {
                 datacenterIds.append(contentsOf: [4])
@@ -212,7 +216,9 @@ public class UnauthorizedAccount {
                     network.context.authInfoForDatacenter(withIdRequired: id, isCdn: false, selector: prefetchedSelector, allowUnboundEphemeralKeys: false)
                 }
             }
-            network.context.beginExplicitBackupAddressDiscovery()
+            if !owpengramSelfHosted {
+                network.context.beginExplicitBackupAddressDiscovery()
+            }
         })
         
         // Nothing is authorized yet, so a permanent key the server no longer knows is replaced rather than
@@ -393,10 +399,14 @@ public func accountWithId(accountManager: AccountManager<TelegramAccountManagerT
                         }
                         
                         #if DEBUG
-                        let initialDatacenterId: Int = 1
+                        var initialDatacenterId: Int = 1
                         #else
-                        let initialDatacenterId: Int = 2
+                        var initialDatacenterId: Int = 2
                         #endif
+                        if let owpengramServer = OwpengramServers.server(accountBasePath: path) {
+                            // OwpenGram: a new account starts on its server's home DC.
+                            initialDatacenterId = Int(owpengramServer.effectiveMainDcId)
+                        }
                         
                         return initializedNetwork(accountId: id, arguments: networkArguments, supplementary: supplementary, datacenterId: initialDatacenterId, keychain: keychain, basePath: path, testingEnvironment: beginWithTestingEnvironment, languageCode: localizationSettings?.primaryComponent.languageCode, proxySettings: proxySettings, networkSettings: networkSettings, networkEngine: networkEngine, phoneNumber: nil, useRequestTimeoutTimers: useRequestTimeoutTimers, appConfiguration: appConfig)
                         |> map { network -> AccountResult in

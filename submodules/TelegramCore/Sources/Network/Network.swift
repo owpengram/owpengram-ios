@@ -543,8 +543,11 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             let serialization = Serialization()
             
             var apiEnvironment = MTApiEnvironment(deviceModelName: arguments.deviceModelName)
-            
-            apiEnvironment.apiId = arguments.apiId
+
+            // OwpenGram: the server this account was created for (nil = official Telegram, stock network).
+            let owpengramServer = OwpengramServers.server(accountBasePath: basePath)
+
+            apiEnvironment.apiId = owpengramServer != nil ? OwpengramServers.selfHostedApiId : arguments.apiId
             apiEnvironment.langPack = arguments.languagesCategory
             apiEnvironment.layer = NSNumber(value: Int(serialization.currentLayer()))
             apiEnvironment.disableUpdates = supplementary
@@ -556,6 +559,17 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             
             apiEnvironment = apiEnvironment.withUpdatedNetworkSettings((networkSettings ?? NetworkSettings.defaultSettings).mtNetworkSettings)
             apiEnvironment.accessHostOverride = networkSettings?.backupHostOverride
+
+            if let owpengramServer = owpengramServer {
+                // A self-hosted backend is one machine serving every dc_id: alias DC 1..5 to it and lock the
+                // addresses (help.getConfig, backup discovery and push-merged addresses are then ignored for
+                // connections). Overrides also make the Rust engine decline, so MtProtoKit is used.
+                var overrides: [NSNumber: MTDatacenterAddress] = [:]
+                for id in 1 ... 5 {
+                    overrides[NSNumber(value: id)] = MTDatacenterAddress(ip: owpengramServer.host, port: UInt16(clamping: owpengramServer.port), preferForMedia: false, restrictToTcp: true, cdn: false, preferForProxy: false, secret: nil)
+                }
+                apiEnvironment.datacenterAddressOverrides = overrides
+            }
             
             var appDataUpdatedImpl: ((Data?) -> Void)?
             let syncValue = Atomic<Data?>(value: nil)
@@ -578,6 +592,9 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             
             let context = MTContext(serialization: serialization, encryptionProvider: arguments.encryptionProvider, apiEnvironment: apiEnvironment, isTestingEnvironment: testingEnvironment, useTempAuthKeys: useTempAuthKeys)
             context.refreshesTemporaryKeys = !supplementary
+            if let owpengramServer = owpengramServer {
+                context.customServerPublicKeys = [owpengramServer.effectiveRsaPublicKey]
+            }
             
             if let networkSettings = networkSettings {
                 let useNetworkFramework: Bool
@@ -611,7 +628,15 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             
             let seedAddressList: [Int: [String]]
             
-            if testingEnvironment {
+            if let owpengramServer = owpengramServer {
+                seedAddressList = [
+                    1: [owpengramServer.host],
+                    2: [owpengramServer.host],
+                    3: [owpengramServer.host],
+                    4: [owpengramServer.host],
+                    5: [owpengramServer.host]
+                ]
+            } else if testingEnvironment {
                 seedAddressList = [
                     1: ["149.154.175.10"],
                     2: ["149.154.167.40"],
@@ -627,14 +652,15 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 ]
             }
             
+            let seedPort: UInt16 = owpengramServer.map { UInt16(clamping: $0.port) } ?? 443
             for (id, ips) in seedAddressList {
-                context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: 443, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: nil) }))
+                context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: seedPort, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: nil) }))
             }
             
             context.keychain = keychain
             var wrappedAdditionalSource: MTSignal?
             #if os(iOS)
-            if #available(iOS 10.0, *), !supplementary, arguments.isICloudEnabled {
+            if #available(iOS 10.0, *), !supplementary, arguments.isICloudEnabled, owpengramServer == nil {
                 var cloudDataContextValue: CloudDataContext?
                 if let value = cloudDataContext.with({ $0 }) {
                     cloudDataContextValue = value
@@ -659,7 +685,10 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             #endif
             
             if !supplementary {
-                context.setDiscoverBackupAddressListSignal(MTBackupAddressSignals.fetchBackupIps(testingEnvironment, currentContext: context, additionalSource: wrappedAdditionalSource, phoneNumber: phoneNumber, mainDatacenterId: datacenterId))
+                if owpengramServer == nil {
+                    // OwpenGram: backup-IP discovery (Google DNS, iCloud) only knows Telegram's addresses.
+                    context.setDiscoverBackupAddressListSignal(MTBackupAddressSignals.fetchBackupIps(testingEnvironment, currentContext: context, additionalSource: wrappedAdditionalSource, phoneNumber: phoneNumber, mainDatacenterId: datacenterId))
+                }
                 let externalRequestVerificationStream = arguments.externalRequestVerificationStream
                 context.setExternalRequestVerification({ nonce in
                     return MTSignal(generator: { subscriber in
@@ -1330,6 +1359,10 @@ public final class Network: NSObject {
     }
     
     public func mergeBackupDatacenterAddress(datacenterId: Int32, host: String, port: Int32, secret: Data?) {
+        if let overrides = self.context.apiEnvironment.datacenterAddressOverrides, !overrides.isEmpty {
+            // OwpenGram: a self-hosted account's addresses are locked to its server.
+            return
+        }
         self.context.performBatchUpdates {
             let address = MTDatacenterAddress(ip: host, port: UInt16(port), preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: secret)
             self.context.addAddressForDatacenter(withId: Int(datacenterId), address: address)

@@ -98,6 +98,9 @@
 @property (nonatomic, strong, readonly) MTApiEnvironment * _Nonnull apiEnvironment;
 @property (nonatomic, readonly) bool isTestingEnvironment;
 @property (nonatomic, readonly) bool useTempAuthKeys;
+// OwpenGram: RSA public keys (PEM) of a self-hosted server. When non-empty they replace the built-in
+// Telegram keys for every non-CDN key exchange of this context.
+@property (nonatomic, strong) NSArray<NSString *> * _Nullable customServerPublicKeys;
 @property (nonatomic) int32_t tempKeyExpiration;
 // Replaces bound temporary keys this process uses before they expire. Off by default; app extensions keep it off.
 @property (nonatomic) bool refreshesTemporaryKeys;

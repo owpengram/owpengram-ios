@@ -260,7 +260,17 @@ typedef enum {
             _stage = MTDatacenterAuthStagePQ;
         }
     } else {
-        _publicKeys = defaultPublicKeys(!mtProto.context.isTestingEnvironment);
+        NSArray<NSString *> *customServerPublicKeys = mtProto.context.customServerPublicKeys;
+        if (customServerPublicKeys.count != 0) {
+            // OwpenGram: a self-hosted server signs with its own key, never Telegram's.
+            NSMutableArray<MTDatacenterAuthPublicKey *> *keys = [[NSMutableArray alloc] init];
+            for (NSString *publicKey in customServerPublicKeys) {
+                [keys addObject:[[MTDatacenterAuthPublicKey alloc] initWithPublicKey:publicKey]];
+            }
+            _publicKeys = keys;
+        } else {
+            _publicKeys = defaultPublicKeys(!mtProto.context.isTestingEnvironment);
+        }
         _stage = MTDatacenterAuthStagePQ;
     }
     

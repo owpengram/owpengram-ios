@@ -31,8 +31,10 @@ func managedConfigurationUpdates(accountManager: AccountManager<TelegramAccountM
                                 addressList[Int(id)]!.append(MTDatacenterAddress(ip: ipAddress, port: UInt16(port), preferForMedia: preferForMedia, restrictToTcp: restrictToTcp, cdn: isCdn, preferForProxy: preferForProxy, secret: secret?.makeData()))
                         }
                     }
+                    let owpengramAddressesLocked = !(network.context.apiEnvironment.datacenterAddressOverrides?.isEmpty ?? true)
                     network.context.performBatchUpdates {
-                        for (id, list) in addressList {
+                        // OwpenGram: a self-hosted account keeps its server's address for every DC.
+                        for (id, list) in addressList where !owpengramAddressesLocked {
                             network.context.updateAddressSetForDatacenter(withId: id, addressSet: MTDatacenterAddressSet(addressList: list), forceUpdateSchemes: false)
                         }
                     }
@@ -67,7 +69,7 @@ func managedConfigurationUpdates(accountManager: AccountManager<TelegramAccountM
                     
                     updateSearchBotsConfiguration(transaction: transaction, configuration: SearchBotsConfiguration(imageBotUsername: imgSearchUsername, gifBotUsername: gifSearchUsername, venueBotUsername: venueSearchUsername))
                 
-                    updateLinksConfiguration(transaction: transaction, configuration: LinksConfiguration(autologinToken: autologinToken))
+                    updateLinksConfiguration(transaction: transaction, configuration: LinksConfiguration(autologinToken: autologinToken, meUrlPrefix: configData.meUrlPrefix))
                 
                     if let defaultReaction = reactionsDefault, let reaction = MessageReaction.Reaction(apiReaction: defaultReaction) {
                         updateReactionSettings(transaction: transaction, { settings in

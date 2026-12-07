@@ -21,7 +21,9 @@ public enum ExportAuthTransferTokenResult {
 }
 
 func _internal_exportAuthTransferToken(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, otherAccountUserIds: [PeerId.Id], syncContacts: Bool) -> Signal<ExportAuthTransferTokenResult, ExportAuthTransferTokenError> {
-    return account.network.request(Api.functions.auth.exportLoginToken(apiId: account.networkArguments.apiId, apiHash: account.networkArguments.apiHash, exceptIds: otherAccountUserIds.map({ $0._internalGetInt64Value() })))
+    // OwpenGram: our real Telegram api_id/api_hash go only to official Telegram.
+    let (apiId, apiHash) = OwpengramServers.apiCredentials(accountBasePath: account.basePath, apiId: account.networkArguments.apiId, apiHash: account.networkArguments.apiHash)
+    return account.network.request(Api.functions.auth.exportLoginToken(apiId: apiId, apiHash: apiHash, exceptIds: otherAccountUserIds.map({ $0._internalGetInt64Value() })))
     |> map(Optional.init)
     |> `catch` { error -> Signal<Api.auth.LoginToken?, ExportAuthTransferTokenError> in
         if error.errorDescription == "SESSION_PASSWORD_NEEDED" {

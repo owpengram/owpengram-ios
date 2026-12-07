@@ -54,10 +54,10 @@ import WalletSendScreen
 import PasscodeCore
 import LiquidGlassShapes
 import MTProtoRustEngine
+import OwpengramUI
 
 #if DEBUG
 import AlertComponent
-import OwpengramUI
 #endif
 
 private let handleVoipNotifications = false

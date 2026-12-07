@@ -11,7 +11,8 @@ import AlertUI
 import TextFormat
 
 // OwpenGram: a server's details, opened by tapping it in the server picker (Android `ServerInfoFragment`):
-// icon, name, address, connection status, the admin's description, Connect and (custom servers) Remove.
+// icon, name, address, connection status, the admin's description, the accounts signed in to it, Connect and
+// (custom servers) Remove, which also logs out every account on that server.
 
 private final class OwpengramServerInfoArguments {
     let checkAgain: () -> Void
@@ -29,6 +30,7 @@ private enum OwpengramServerInfoSection: Int32 {
     case server
     case status
     case about
+    case accounts
     case actions
 }
 
@@ -39,6 +41,8 @@ private enum OwpengramServerInfoEntry: ItemListNodeEntry {
     case checkAgain
     case aboutHeader
     case about(String)
+    case accountsHeader
+    case accounts(Int)
     case connect
     case remove
 
@@ -50,6 +54,8 @@ private enum OwpengramServerInfoEntry: ItemListNodeEntry {
             return OwpengramServerInfoSection.status.rawValue
         case .aboutHeader, .about:
             return OwpengramServerInfoSection.about.rawValue
+        case .accountsHeader, .accounts:
+            return OwpengramServerInfoSection.accounts.rawValue
         case .connect, .remove:
             return OwpengramServerInfoSection.actions.rawValue
         }
@@ -69,10 +75,14 @@ private enum OwpengramServerInfoEntry: ItemListNodeEntry {
             return 4
         case .about:
             return 5
-        case .connect:
+        case .accountsHeader:
             return 6
-        case .remove:
+        case .accounts:
             return 7
+        case .connect:
+            return 8
+        case .remove:
+            return 9
         }
     }
 
@@ -93,7 +103,12 @@ private enum OwpengramServerInfoEntry: ItemListNodeEntry {
                 return true
             }
             return false
-        case .statusHeader, .checkAgain, .aboutHeader, .connect, .remove:
+        case let .accounts(count):
+            if case let .accounts(rhsCount) = rhs, count == rhsCount {
+                return true
+            }
+            return false
+        case .statusHeader, .checkAgain, .aboutHeader, .accountsHeader, .connect, .remove:
             return lhs.stableId == rhs.stableId
         }
     }
@@ -143,12 +158,17 @@ private enum OwpengramServerInfoEntry: ItemListNodeEntry {
             return ItemListSectionHeaderItem(presentationData: presentationData, text: "ABOUT", sectionId: self.section)
         case let .about(text):
             return ItemListMultilineTextItem(presentationData: presentationData, text: text, enabledEntityTypes: [], sectionId: self.section, style: .blocks)
+        case .accountsHeader:
+            return ItemListSectionHeaderItem(presentationData: presentationData, text: "ACCOUNTS", sectionId: self.section)
+        case let .accounts(count):
+            let title = count == 0 ? "No connected accounts" : "\(count) \(count == 1 ? "account" : "accounts") connected"
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: nil)
         case .connect:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Connect", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.connect()
             })
         case .remove:
-            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Remove Server", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
+            return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Delete Server", kind: .destructive, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.remove()
             })
         }
@@ -162,6 +182,19 @@ func owpengramServerInfoController(sharedContext: SharedAccountContext, rootPath
 
     var presentControllerImpl: ((ViewController) -> Void)?
     var popImpl: (() -> Void)?
+
+    // Signed-in accounts bound to this server (their `owpengram_server.json`).
+    let serverAccounts: Signal<[AccountRecordId], NoError> = sharedContext.activeAccountContexts
+    |> map { activeAccounts -> [AccountRecordId] in
+        return activeAccounts.accounts.compactMap { item -> AccountRecordId? in
+            if OwpengramServers.server(accountBasePath: item.1.account.basePath)?.id == server.id {
+                return item.0
+            }
+            return nil
+        }
+    }
+    |> distinctUntilChanged
+    let serverAccountsValue = Atomic<[AccountRecordId]>(value: [])
 
     let runPing: () -> Void = {
         activePing?.cancel()
@@ -187,9 +220,19 @@ func owpengramServerInfoController(sharedContext: SharedAccountContext, rootPath
         connect()
     }, remove: {
         let presentationData = sharedContext.currentPresentationData.with { $0 }
-        presentControllerImpl?(textAlertController(sharedContext: sharedContext, title: "Remove \(server.name)?", text: "The server disappears from this list. You can add it again by its address.", actions: [
+        // Like Android `ServerInfoFragment.confirmDelete`: an account left on a server that is no longer in the list
+        // would only break later, so removing the server logs its accounts out in the same step.
+        let affected = serverAccountsValue.with { $0 }
+        var text = "Server \"\(server.name)\" and all related settings will be deleted."
+        if !affected.isEmpty {
+            text += " This will log out \(affected.count) \(affected.count == 1 ? "account" : "accounts") signed in to it."
+        }
+        presentControllerImpl?(textAlertController(sharedContext: sharedContext, title: "Delete Server?", text: text, actions: [
             TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-            TextAlertAction(type: .destructiveAction, title: "Remove", action: {
+            TextAlertAction(type: .destructiveAction, title: "Delete", action: {
+                for id in serverAccountsValue.with({ $0 }) {
+                    let _ = logoutFromAccount(id: id, accountManager: sharedContext.accountManager, alreadyLoggedOutRemotely: false).startStandalone()
+                }
                 OwpengramServers.removeCustomServer(id: server.id, rootPath: rootPath)
                 OwpengramServerIcons.removeIcon(serverId: server.id, rootPath: rootPath)
                 removed()
@@ -198,8 +241,9 @@ func owpengramServerInfoController(sharedContext: SharedAccountContext, rootPath
         ]))
     })
 
-    let signal = combineLatest(queue: .mainQueue(), sharedContext.presentationData, pingPromise.get())
-    |> map { presentationData, ping -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    let signal = combineLatest(queue: .mainQueue(), sharedContext.presentationData, pingPromise.get(), serverAccounts)
+    |> map { presentationData, ping, accounts -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let _ = serverAccountsValue.swap(accounts)
         var entries: [OwpengramServerInfoEntry] = []
         entries.append(.server(server, OwpengramServerIcons.icon(server: server, rootPath: rootPath)))
         entries.append(.statusHeader)
@@ -209,6 +253,8 @@ func owpengramServerInfoController(sharedContext: SharedAccountContext, rootPath
             entries.append(.aboutHeader)
             entries.append(.about(server.serverDescription))
         }
+        entries.append(.accountsHeader)
+        entries.append(.accounts(accounts.count))
         entries.append(.connect)
         if !server.isBuiltIn {
             entries.append(.remove)

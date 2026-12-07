@@ -11,10 +11,13 @@ experience. Use the official network, your own private server, or any community
 node — each account independent, all in one app. Private by design, comfortable
 to use, and free from lock-in.
 
-> 🚧 **In development** — there is no App Store or TestFlight build yet; for now
-> you build it yourself on a Mac (see below). Ready to use today:
+> 🚧 **Early release** — there is no App Store or TestFlight build yet. Get
+> `OwpenGram.ipa` from [Releases](https://github.com/owpengram/owpengram-ios/releases)
+> and install it with [Sideloadly](https://sideloadly.io) or
+> [AltStore](https://altstore.io) (see [Install the IPA](#-install-the-ipa)),
+> or build it yourself on a Mac (see below). Also available:
 > [Android](https://github.com/owpengram/owpengram-android-client/releases),
-> [Windows & Linux](https://github.com/owpengram/owpengram-desktop-client/releases)
+> [Windows, macOS & Linux](https://github.com/owpengram/owpengram-desktop-client/releases)
 > and the web client at [web.owpengram.org](https://web.owpengram.org).
 
 > 🔗 Built on **MTProto API layer 233**, on top of Telegram-iOS `13.2`
@@ -101,6 +104,23 @@ cosmetics — host, port, key and DC id are never touched after you've saved the
 
 Don't have a server yet? Spin one up in one command:
 👉 [owpengram-server](https://github.com/owpengram/owpengram-server)
+
+## 📲 Install the IPA
+
+`OwpenGram.ipa` in [Releases](https://github.com/owpengram/owpengram-ios/releases)
+is re-signed on install with your own Apple ID, so a free account is enough:
+
+1. Install [Sideloadly](https://sideloadly.io) (Windows or macOS) or
+   [AltStore](https://altstore.io), connect the iPhone and sign in with your
+   Apple ID there.
+2. Open `OwpenGram.ipa` in it and install.
+3. On the iPhone turn on *Developer Mode* (Settings → Privacy & Security) and
+   trust your Apple ID under Settings → General → VPN & Device Management.
+
+With a free Apple ID the app has to be re-signed every 7 days (AltStore does
+it in the background). This build has no app extensions (share, widgets,
+notification service) and no push notifications: new messages arrive while
+the app is open.
 
 ## 🛠️ Build (macOS)
 

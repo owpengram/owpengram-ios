@@ -189,6 +189,10 @@ entitlements each target needs) and `--configuration=release_arm64`.
 
 - 📢 Channel: [@owpengram](https://t.me/owpengram)
 - 💬 Chat: [Join the discussion](https://t.me/+sVB6Ymv70jEwNTAy)
+- 𝕏 X: [@owpengram](https://x.com/owpengram)
+- ▶️ YouTube: [@owpengram](https://www.youtube.com/@owpengram)
+- 🎵 TikTok: [@owpengram](https://www.tiktok.com/@owpengram)
+- 🌍 Website: [owpengram.org](https://owpengram.org)
 
 ## 📄 License
 

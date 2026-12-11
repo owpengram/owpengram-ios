@@ -23,6 +23,8 @@ final class PeerInfoScreenMemberItem: PeerInfoScreenItem {
     let member: PeerInfoMember
     let badge: String?
     let isAccount: Bool
+    // OwpenGram: second line of an account row (the account's server name).
+    let subtitle: String?
     let action: ((PeerInfoScreenMemberItemAction) -> Void)?
     let contextAction: ((ASDisplayNode, ContextGesture?) -> Void)?
     let openStories: ((UIView) -> Void)?
@@ -34,6 +36,7 @@ final class PeerInfoScreenMemberItem: PeerInfoScreenItem {
         member: PeerInfoMember,
         badge: String? = nil,
         isAccount: Bool,
+        subtitle: String? = nil,
         action: ((PeerInfoScreenMemberItemAction) -> Void)?,
         contextAction: ((ASDisplayNode, ContextGesture?) -> Void)? = nil,
         openStories: ((UIView) -> Void)? = nil
@@ -44,6 +47,7 @@ final class PeerInfoScreenMemberItem: PeerInfoScreenItem {
         self.member = member
         self.badge = badge
         self.isAccount = isAccount
+        self.subtitle = subtitle
         self.action = action
         self.contextAction = contextAction
         self.openStories = openStories
@@ -199,8 +203,13 @@ private final class PeerInfoScreenMemberItemNode: PeerInfoScreenItemNode {
         let itemText: ItemListPeerItemText
         var synchronousLoads = false
         if case .account = item.member {
-            itemHeight = .generic
-            itemText = .none
+            if let subtitle = item.subtitle, !subtitle.isEmpty {
+                itemHeight = .peerList
+                itemText = .text(subtitle, .secondary)
+            } else {
+                itemHeight = .generic
+                itemText = .none
+            }
             synchronousLoads = true
         } else {
             itemHeight = .peerList

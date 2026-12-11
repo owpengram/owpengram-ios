@@ -371,9 +371,9 @@ public enum OwpengramServers {
         }
     }
 
-    /// Built-ins first (Telegram, OwpenGram), then custom servers.
+    /// Built-ins first (OwpenGram, then Telegram), then custom servers.
     public static func allServers(rootPath: String) -> [OwpengramServer] {
-        return [telegram, owpengram] + customServers(rootPath: rootPath)
+        return [owpengram, telegram] + customServers(rootPath: rootPath)
     }
 
     public static func addOrUpdateCustomServer(_ server: OwpengramServer, rootPath: String) {

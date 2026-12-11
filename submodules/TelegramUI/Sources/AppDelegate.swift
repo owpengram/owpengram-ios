@@ -172,6 +172,50 @@ private class ApplicationStatusBarHost: StatusBarHost {
     }
 }
 
+// OwpenGram: a sideloaded IPA (Sideloadly / AltStore with a free Apple ID) is re-signed with a
+// renamed app group ("group.<bundle id>.<team id>" and similar) or with none at all. The stock code
+// then had no container for "group.<bundle id>" and stopped on an "Error 2" alert presented before
+// the window was ever made visible, which the user sees as a black screen. Try the stock name, then
+// every group the embedded provisioning profile actually grants, and as a last resort the app's own
+// private Library (the extensions cannot share data then, but the app itself starts and works).
+private func owpengramResolveAppGroupUrl(appGroupName: String) -> URL? {
+    if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
+        return url
+    }
+    for group in owpengramProvisionedAppGroups() where group != appGroupName {
+        if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+            NSLog("OwpenGram: app group \(appGroupName) unavailable, using provisioned \(group)")
+            return url
+        }
+    }
+    guard let libraryUrl = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+        return nil
+    }
+    let fallbackUrl = libraryUrl.appendingPathComponent("owpengram-app-group", isDirectory: true)
+    do {
+        try FileManager.default.createDirectory(at: fallbackUrl, withIntermediateDirectories: true, attributes: nil)
+    } catch {
+        return nil
+    }
+    NSLog("OwpenGram: no app group container, using the app's private container")
+    return fallbackUrl
+}
+
+private func owpengramProvisionedAppGroups() -> [String] {
+    guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"), let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else {
+        return []
+    }
+    // The profile is a CMS envelope around a plain XML plist; cut the plist out.
+    guard let start = data.range(of: Data("<?xml".utf8)), let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound ..< data.endIndex) else {
+        return []
+    }
+    let plistData = data.subdata(in: start.lowerBound ..< end.upperBound)
+    guard let plist = (try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil)) as? [String: Any], let entitlements = plist["Entitlements"] as? [String: Any], let groups = entitlements["com.apple.security.application-groups"] as? [String] else {
+        return []
+    }
+    return groups
+}
+
 private func legacyDocumentsPath() -> String {
     return NSSearchPathForDirectoriesInDomains(.documentDirectory, .userDomainMask, true)[0] + "/legacy"
 }
@@ -570,7 +614,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl = owpengramResolveAppGroupUrl(appGroupName: appGroupName)
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig

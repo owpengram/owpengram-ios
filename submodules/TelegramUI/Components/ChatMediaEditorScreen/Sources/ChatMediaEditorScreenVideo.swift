@@ -53,6 +53,9 @@ extension ChatMediaEditorScreen.Node {
             }
             if self.playerState != playerState {
                 self.playerState = playerState
+                if playerState?.isPlaying == true {
+                    self.hasStartedPlayback = true
+                }
                 if let layout = self.validLayout {
                     self.updateScrubber(layout: layout, safeInsets: self.editorSafeInsets(layout: layout), transition: .immediate)
                     self.updateCoverScrubber(layout: layout, safeInsets: self.editorSafeInsets(layout: layout), transition: .immediate)
@@ -77,7 +80,7 @@ extension ChatMediaEditorScreen.Node {
         let toolbarMinY = chatMediaEditorBottomPanelFrame(size: layout.size, safeInsets: safeInsets, toolbarHeight: chatMediaEditorToolbarHeight).minY
         let toolbarSide = self.toolbarSide(layout: layout)
         let headerFrame = chatMediaEditorVideoHeaderFrame(size: layout.size, toolbarMinY: toolbarMinY, captionBaseHeight: self.captionPanelView?.baseHeight() ?? 0.0, safeInsets: safeInsets, toolbarSide: toolbarSide, reservedCorners: layout.reservedCorners)
-        let availableWidth = chatMediaEditorScrubberFrame(size: layout.size, safeInsets: safeInsets, headerFrame: headerFrame, scrubberHeight: 0.0, toolbarSide: toolbarSide).width
+        let availableWidth = chatMediaEditorScrubberFrame(size: layout.size, safeInsets: safeInsets, headerFrame: headerFrame, scrubberHeight: 0.0, toolbarSide: toolbarSide, reservedCorners: layout.reservedCorners).width
         let framesCount = chatMediaEditorScrubberFramesCount(trackWidth: availableWidth, mediaSize: self.subject.dimensions.cgSize)
         if !self.isInvalidated && (self.playerStateDisposable == nil || self.playerStateFramesCount != framesCount) {
             self.playerStateDisposable?.dispose()
@@ -138,7 +141,7 @@ extension ChatMediaEditorScreen.Node {
         guard let scrubberView = self.scrubber.view else {
             return
         }
-        let scrubberFrame = chatMediaEditorScrubberFrame(size: layout.size, safeInsets: safeInsets, headerFrame: headerFrame, scrubberHeight: scrubberSize.height, toolbarSide: toolbarSide)
+        let scrubberFrame = chatMediaEditorScrubberFrame(size: layout.size, safeInsets: safeInsets, headerFrame: headerFrame, scrubberHeight: scrubberSize.height, toolbarSide: toolbarSide, reservedCorners: layout.reservedCorners)
         let isToolActive = self.activeTool != nil || self.isInterfaceHiddenBySwipe || self.isEditingCaption || (layout.inputHeight ?? 0.0) > 0.0
         if scrubberView.superview == nil {
             self.view.insertSubview(scrubberView, aboveSubview: self.pagerView)

@@ -197,6 +197,8 @@ static MTDatacenterAuthInfoMapKeyStruct parseAuthInfoMapKeyInteger(NSNumber *key
     NSMutableDictionary<NSNumber *, MTTimer *> *_datacenterAuthRetryTimers;
     NSMutableDictionary<NSNumber *, NSNumber *> *_datacenterTransferAuthFailureCounts;
     NSMutableDictionary<NSNumber *, MTTimer *> *_datacenterTransferAuthRetryTimers;
+    // OwpenGram: datacenters this context ever got (or asked for) an authorization transfer to.
+    NSMutableSet<NSNumber *> *_owpengramTransferTargetDatacenterIds;
     
     MTTimer *_tempKeyRefreshTimer;
     NSMutableDictionary<NSNumber *, MTDatacenterAuthAction *> *_tempKeyRefreshActions;
@@ -299,6 +301,7 @@ static NSTimeInterval MTRetryDelayForFailureCount(NSUInteger failureCount) {
         _datacenterAuthRetryTimers = [[NSMutableDictionary alloc] init];
         _datacenterTransferAuthFailureCounts = [[NSMutableDictionary alloc] init];
         _datacenterTransferAuthRetryTimers = [[NSMutableDictionary alloc] init];
+        _owpengramTransferTargetDatacenterIds = [[NSMutableSet alloc] init];
         _tempKeyRefreshActions = [[NSMutableDictionary alloc] init];
         _tempKeyRefreshRetryAt = [[NSMutableDictionary alloc] init];
         _tempKeysInUse = [[NSMutableSet alloc] init];
@@ -537,8 +540,10 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
             }
             
             NSDictionary *authTokenById = [keychain dictionaryForKey:@"authTokenById" group:@"persistent"];
-            if (authTokenById != nil)
+            if (authTokenById != nil) {
                 _authTokenById = [[NSMutableDictionary alloc] initWithDictionary:authTokenById];
+                [_owpengramTransferTargetDatacenterIds addObjectsFromArray:authTokenById.allKeys];
+            }
             
             NSDictionary *cleanupSessionIdsByAuthKeyId = [keychain dictionaryForKey:@"cleanupSessionIdsByAuthKeyId" group:@"cleanup"];
             if (cleanupSessionIdsByAuthKeyId != nil)
@@ -1543,6 +1548,7 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
     {
         if (authToken != nil) {
             _authTokenById[@(datacenterId)] = authToken;
+            [_owpengramTransferTargetDatacenterIds addObject:@(datacenterId)];
             [_datacenterTransferAuthFailureCounts removeObjectForKey:@(datacenterId)];
         } else {
             [_authTokenById removeObjectForKey:@(datacenterId)];
@@ -1645,6 +1651,10 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
         if (authToken == nil)
             return;
         
+        if (masterDatacenterId != datacenterId) {
+            [_owpengramTransferTargetDatacenterIds addObject:@(datacenterId)];
+        }
+        
         if (_datacenterTransferAuthActions[@(datacenterId)] == nil && _datacenterTransferAuthRetryTimers[@(datacenterId)] == nil && masterDatacenterId != datacenterId)
         {
             MTDatacenterTransferAuthAction * _Nonnull (^transferAuthActionFactory)(void) = self.transferAuthActionFactory;
@@ -1744,13 +1754,34 @@ static void copyKeychainDictionaryKey(NSString * _Nonnull group, NSString * _Non
     MTDatacenterAuthInfoMapKeyStruct parsedKey = parseAuthInfoMapKeyInteger(infoKey);
     
     if ([MTDatacenterAuthAction bindErrorMeansPermanentKeyIsUnknown:action.bindError]) {
-        // The server no longer knows the permanent key, so no retry can
-        // succeed, and each one is a full key exchange. Waiting connections
-        // ask again when they resume; they are not woken on a timer.
-        if (MTLogEnabled()) {
-            MTLog(@"[MTContext#%" PRIxPTR ": auth key for %d selector %d: the server rejected the permanent key, not retrying]", (intptr_t)self, (int)parsedKey.datacenterId, (int)parsedKey.selector);
+        // OwpenGram: on a self-hosted server a datacenter the account reached through an
+        // authorization transfer (media on another dc_id than the home one) holds only an
+        // imported authorization, which the server may forget (a restart, a cleanup of keys
+        // without a stored authorization). Its permanent key is then unknown for good and every
+        // download from that DC hung. It authorizes nothing by itself, so drop it with its
+        // token and let the regular retry below make a new key and import again. The home
+        // DC (never a transfer target) keeps the stock behaviour and its logout check.
+        NSInteger datacenterId = parsedKey.datacenterId;
+        bool isTransferTarget = [_owpengramTransferTargetDatacenterIds containsObject:@(datacenterId)] || _authTokenById[@(datacenterId)] != nil || _datacenterTransferAuthActions[@(datacenterId)] != nil;
+        if (self.customServerPublicKeys.count != 0 && isTransferTarget && _datacenterAuthInfoById[authInfoMapIntegerKey((int32_t)datacenterId, MTDatacenterAuthInfoSelectorPersistent)] != nil) {
+            if (MTLogEnabled()) {
+                MTLog(@"[MTContext#%" PRIxPTR ": auth key for %d selector %d: the server rejected the permanent key of a transfer target, making a new one]", (intptr_t)self, (int)datacenterId, (int)parsedKey.selector);
+            }
+            [self performBatchUpdates:^{
+                [self updateAuthInfoForDatacenterWithId:datacenterId authInfo:nil selector:MTDatacenterAuthInfoSelectorEphemeralMain];
+                [self updateAuthInfoForDatacenterWithId:datacenterId authInfo:nil selector:MTDatacenterAuthInfoSelectorEphemeralMedia];
+                [self updateAuthInfoForDatacenterWithId:datacenterId authInfo:nil selector:MTDatacenterAuthInfoSelectorPersistent];
+            }];
+            [self removeTokenForDatacenterWithId:datacenterId];
+        } else {
+            // The server no longer knows the permanent key, so no retry can
+            // succeed, and each one is a full key exchange. Waiting connections
+            // ask again when they resume; they are not woken on a timer.
+            if (MTLogEnabled()) {
+                MTLog(@"[MTContext#%" PRIxPTR ": auth key for %d selector %d: the server rejected the permanent key, not retrying]", (intptr_t)self, (int)parsedKey.datacenterId, (int)parsedKey.selector);
+            }
+            return;
         }
-        return;
     }
     
     NSUInteger failureCount = [_datacenterAuthFailureCounts[infoKey] unsignedIntegerValue] + 1;

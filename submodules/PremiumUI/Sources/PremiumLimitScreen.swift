@@ -1052,8 +1052,10 @@ private final class LimitSheetContent: CombinedComponent {
                     string = strings.Premium_MaxSavedPinsNoPremiumText("\(limit)").string
                 }
             case .files:
-                let limit = Int64(state.limits.maxUploadFileParts) * 512 * 1024 + 1024 * 1024 * 100
-                let premiumLimit = Int64(state.premiumLimits.maxUploadFileParts) * 512 * 1024 + 1024 * 1024 * 100
+                // OwpenGram: the +100 MB rounding only makes Telegram's stock 2000-part multiples read as whole GB
+                let displayUploadLimit: (Int32) -> Int64 = { parts in Int64(parts) * 512 * 1024 + (parts % 2000 == 0 ? 1024 * 1024 * 100 : 0) }
+                let limit = displayUploadLimit(state.limits.maxUploadFileParts)
+                let premiumLimit = displayUploadLimit(state.premiumLimits.maxUploadFileParts)
                 iconName = "Premium/File"
                 badgeText = dataSizeString(component.count == 4 ? premiumLimit : limit, formatting: DataSizeStringFormatting(strings: environment.strings, decimalSeparator: environment.dateTimeFormat.decimalSeparator))
                 string = component.count == 4 ? strings.Premium_MaxFileSizeFinalText(dataSizeString(premiumLimit, formatting: DataSizeStringFormatting(strings: environment.strings, decimalSeparator: environment.dateTimeFormat.decimalSeparator))).string : strings.Premium_MaxFileSizeText(dataSizeString(premiumLimit, formatting: DataSizeStringFormatting(strings: environment.strings, decimalSeparator: environment.dateTimeFormat.decimalSeparator))).string

@@ -396,19 +396,11 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
             self?.openSettings(.addAccount)
             f(.dismissWithoutContent)
         })))
-        items.append(.custom(AccountPeerContextItem(context: self.context, account: self.context.account, peer: primary.1, action: { _, f in
-            f(.default)
-        }), true))
-        if !other.isEmpty {
-            items.append(.separator)
-        }
-        for account in other {
-            let id = account.0.account.id
-            items.append(.custom(AccountPeerContextItem(context: self.context, account: account.0.account, peer: account.1, action: { [weak self] _, f in
-                self?.switchToAccount(id: id)
-                f(.dismissWithoutContent)
-            }), true))
-        }
+        // OwpenGram: every account under its server's name, the current one checked (Android's account switcher).
+        items.append(.separator)
+        items.append(contentsOf: owpengramAccountSwitcherItems(context: self.context, current: (self.context.account, primary.1), others: other.map { ($0.0.account, $0.1) }, switchToAccount: { [weak self] id in
+            self?.switchToAccount(id: id)
+        }))
         let controller = makeContextController(presentationData: presentationData, source: .reference(SettingsTabContextReferenceContentSource(sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), recognizer: nil, gesture: gesture)
         self.context.sharedContext.mainWindow?.presentInGlobalOverlay(controller)
     }

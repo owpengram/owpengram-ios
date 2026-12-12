@@ -7400,37 +7400,11 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
         })))
         
         
-        //let avatarSize = CGSize(width: 28.0, height: 28.0)
-        
-        items.append(.custom(AccountPeerContextItem(context: self.context, account: self.context.account, peer: primary.1, action: { _, f in
-            f(.default)
-        }), true))
-        
-        /*items.append(.action(ContextMenuActionItem(text: primary.1.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder), icon: { _ in nil }, iconSource: ContextMenuActionItemIconSource(size: avatarSize, signal: peerAvatarCompleteImage(account: primary.0.account, peer: primary.1, size: avatarSize)), action: { _, f in
-            f(.default)
-        })))*/
-        
-        if !other.isEmpty {
-            items.append(.separator)
-        }
-        
-        for account in other {
-            let id = account.0.account.id
-            items.append(.custom(AccountPeerContextItem(context: self.context, account: account.0.account, peer: account.1, action: { [weak self] _, f in
-                guard let strongSelf = self else {
-                    return
-                }
-                strongSelf.controllerNode.switchToAccount(id: id)
-                f(.dismissWithoutContent)
-            }), true))
-            /*items.append(.action(ContextMenuActionItem(text: account.1.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder), badge: account.2 != 0 ? ContextMenuActionBadge(value: "\(account.2)", color: .accent) : nil, icon: { _ in nil }, iconSource: ContextMenuActionItemIconSource(size: avatarSize, signal: peerAvatarCompleteImage(account: account.0.account, peer: account.1, size: avatarSize)), action: { [weak self] _, f in
-                guard let strongSelf = self else {
-                    return
-                }
-                strongSelf.controllerNode.switchToAccount(id: id)
-                f(.dismissWithoutContent)
-            })))*/
-        }
+        // OwpenGram: every account under its server's name, the current one checked (Android's account switcher).
+        items.append(.separator)
+        items.append(contentsOf: owpengramAccountSwitcherItems(context: self.context, current: (self.context.account, primary.1), others: other.map { ($0.0.account, $0.1) }, switchToAccount: { [weak self] id in
+            self?.controllerNode.switchToAccount(id: id)
+        }))
         
         let controller = makeContextController(presentationData: self.presentationData, source: .reference(SettingsTabBarContextReferenceContentSource(controller: self, sourceView: sourceView)), items: .single(ContextController.Items(content: .list(items))), recognizer: nil, gesture: gesture)
         self.context.sharedContext.mainWindow?.presentInGlobalOverlay(controller)

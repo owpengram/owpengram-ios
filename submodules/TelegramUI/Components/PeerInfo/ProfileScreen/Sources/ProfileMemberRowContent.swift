@@ -35,6 +35,8 @@ final class ProfileMemberRowContent: ProfileInfoRowCustomContent {
         /// Settings' other accounts: the item takes its own swipe, which reveals Log Out (today's `PeerInfoScreenMemberItem`);
         /// the row keeps the tap and the long press, and its tap gives way while the options show.
         var itemInteraction: ItemInteraction? = nil
+        // OwpenGram: Settings' other accounts: the account's server name, as the row's second line.
+        var subtitle: String? = nil
     }
 
     struct ItemInteraction {
@@ -131,7 +133,11 @@ final class ProfileMemberRowContent: ProfileInfoRowCustomContent {
         guard let state = self.state else {
             return ""
         }
-        let name = state.member.peer.displayTitle(strings: state.presentationData.strings, displayOrder: state.presentationData.nameDisplayOrder)
+        var name = state.member.peer.displayTitle(strings: state.presentationData.strings, displayOrder: state.presentationData.nameDisplayOrder)
+        // OwpenGram: an account row's server name follows its name.
+        if let subtitle = state.subtitle, !subtitle.isEmpty {
+            name = "\(name), \(subtitle)"
+        }
         // Settings' other accounts: the unread count shown as the badge.
         if let badge = state.badge {
             return "\(name), \(badge)"
@@ -169,8 +175,14 @@ final class ProfileMemberRowContent: ProfileInfoRowCustomContent {
         var text: ItemListPeerItemText = .presence
         var synchronousLoads = false
         if case .account = state.member {
-            height = .generic
-            text = .none
+            // OwpenGram: an account row with its server's name is two lines high, like the old Settings list's.
+            if let subtitle = state.subtitle, !subtitle.isEmpty {
+                height = .peerList
+                text = .text(subtitle, .secondary)
+            } else {
+                height = .generic
+                text = .none
+            }
             synchronousLoads = true
         }
         let item: ItemListPeerItem

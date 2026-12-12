@@ -16,12 +16,15 @@ public final class AccountPeerContextItem: ContextMenuCustomItem {
     let context: AccountContext
     let account: Account
     let peer: EnginePeer
+    // OwpenGram: the account the app is on, marked with a check (Android's selected account in its switcher).
+    let isCurrent: Bool
     let action: (ContextControllerProtocol, @escaping (ContextMenuActionResult) -> Void) -> Void
     
-    public  init(context: AccountContext, account: Account, peer: EnginePeer, action: @escaping (ContextControllerProtocol, @escaping (ContextMenuActionResult) -> Void) -> Void) {
+    public  init(context: AccountContext, account: Account, peer: EnginePeer, isCurrent: Bool = false, action: @escaping (ContextControllerProtocol, @escaping (ContextMenuActionResult) -> Void) -> Void) {
         self.context = context
         self.account = account
         self.peer = peer
+        self.isCurrent = isCurrent
         self.action = action
     }
     
@@ -42,6 +45,8 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
     private let textNode: ImmediateTextNode
     private let avatarNode: AvatarNode
     private let emojiStatusView: ComponentView<Empty>
+    // OwpenGram: the current account's check, at the trailing edge.
+    private let checkNode: ASImageNode?
     
     init(presentationData: PresentationData, item: AccountPeerContextItem, getController: @escaping () -> ContextControllerProtocol?, actionSelected: @escaping (ContextMenuActionResult) -> Void) {
         self.item = item
@@ -71,15 +76,31 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
         
         self.emojiStatusView = ComponentView<Empty>()
         
+        if item.isCurrent {
+            let checkNode = ASImageNode()
+            checkNode.isUserInteractionEnabled = false
+            checkNode.displaysAsynchronously = false
+            checkNode.image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: presentationData.theme.contextMenu.primaryColor)
+            self.checkNode = checkNode
+        } else {
+            self.checkNode = nil
+        }
+        
         self.buttonNode = HighlightTrackingButtonNode()
         self.buttonNode.isAccessibilityElement = true
         self.buttonNode.accessibilityLabel = peerTitle
+        if item.isCurrent {
+            self.buttonNode.accessibilityTraits = [.button, .selected]
+        }
         
         super.init()
         
         self.textClippingNode.addSubnode(self.textNode)
         self.addSubnode(self.textClippingNode)
         self.addSubnode(self.avatarNode)
+        if let checkNode = self.checkNode {
+            self.addSubnode(checkNode)
+        }
         self.addSubnode(self.buttonNode)
         
         self.buttonNode.addTarget(self, action: #selector(self.buttonPressed), forControlEvents: .touchUpInside)
@@ -115,6 +136,11 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
         // The badge (emoji status or Premium star) follows the name, so its width is kept out of the name's.
         if iconContent != nil {
             rightTextInset += 32.0
+        }
+        // OwpenGram: room for the current account's check after the name and its badge.
+        let checkSize = self.checkNode?.image?.size ?? CGSize()
+        if self.checkNode != nil {
+            rightTextInset += max(checkSize.width, 24.0) + 8.0
         }
         
         // A name that does not fit is not truncated: it is laid out in full and fades out (AccountPeerContextItemTitleLayout).
@@ -175,6 +201,10 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
                 }
             }
             
+            if let checkNode = self.checkNode {
+                transition.updateFrame(node: checkNode, frame: CGRect(origin: CGPoint(x: size.width - sideInset - checkSize.width, y: floor((size.height - checkSize.height) / 2.0)), size: checkSize))
+            }
+            
             transition.updateFrame(node: self.avatarNode, frame: CGRect(origin: CGPoint(x: iconSideInset + floor((standardIconWidth - iconSize.width) / 2.0), y: floor((size.height - iconSize.height) / 2.0)), size: iconSize))
             
             transition.updateFrame(node: self.buttonNode, frame: CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: size.width, height: size.height)))
@@ -186,6 +216,9 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
             let updatedAttributedText = NSMutableAttributedString(attributedString: attributedText)
             updatedAttributedText.addAttribute(.foregroundColor, value: presentationData.theme.contextMenu.primaryColor.cgColor, range: NSRange(location: 0, length: updatedAttributedText.length))
             self.textNode.attributedText = updatedAttributedText
+        }
+        if let checkNode = self.checkNode {
+            checkNode.image = generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Check"), color: presentationData.theme.contextMenu.primaryColor)
         }
     }
     

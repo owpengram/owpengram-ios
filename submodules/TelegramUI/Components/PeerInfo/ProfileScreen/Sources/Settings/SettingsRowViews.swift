@@ -149,7 +149,9 @@ enum SettingsRowBuilder {
                     // Today's: a tap switches and a long press opens the account's menu over its chat list (the row's),
                     // the swipe reveals Log Out (the item's).
                     let interaction = accountInteraction(accountContext.account.id)
-                    content.state = ProfileMemberRowContent.State(context: context, presentationData: presentationData, enclosingPeer: peer, member: member, colors: c.colors, isColored: c.isColored, openStories: nil, itemContext: itemContext, badge: badgeCount > 0 ? compactNumericCountString(Int(badgeCount), decimalSeparator: dateTimeFormat.decimalSeparator) : nil, itemInteraction: interaction)
+                    // OwpenGram: which server each account is on, like Android's account list.
+                    let serverName = OwpengramServers.server(accountBasePath: accountContext.account.basePath)?.name ?? "Telegram"
+                    content.state = ProfileMemberRowContent.State(context: context, presentationData: presentationData, enclosingPeer: peer, member: member, colors: c.colors, isColored: c.isColored, openStories: nil, itemContext: itemContext, badge: badgeCount > 0 ? compactNumericCountString(Int(badgeCount), decimalSeparator: dateTimeFormat.decimalSeparator) : nil, itemInteraction: interaction, subtitle: serverName)
                     actions[id] = .switchAccount(accountContext.account.id)
                     accountMenus[id] = accountContext.account.id
                     cardRows.append(ProfileInfoCardView.Row(id: id, label: "", value: NSAttributedString(), hasTap: true, hasMenu: true, accessibilityLabel: content.accessibilityText, accessibilityMoreLabel: strings.Common_More, custom: content, separatorInset: 65.0))

@@ -70,7 +70,7 @@ final class HashtagSearchControllerNode: ASDisplayNode, ASGestureRecognizerDeleg
         var presentationData = context.sharedContext.currentPresentationData.with { $0 }
         var controllerParams: ChatControllerParams?
         if controller.forceDark {
-            controllerParams = ChatControllerParams(forcedTheme: defaultDarkColorPresentationTheme, forcedWallpaper: defaultBuiltinWallpaper(data: .default, colors: defaultDarkWallpaperGradientColors.map(\.rgb), intensity: -55)) // OwpenGram: Night grid intensity
+            controllerParams = ChatControllerParams(forcedTheme: defaultDarkColorPresentationTheme, forcedWallpaper: defaultBuiltinWallpaper(data: .default, colors: defaultDarkWallpaperGradientColors.map(\.rgb), intensity: defaultDarkWallpaperIntensity)) // OwpenGram: by the active account's server
             presentationData = presentationData.withUpdated(theme: defaultDarkColorPresentationTheme)
         }
         

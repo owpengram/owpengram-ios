@@ -955,6 +955,15 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     hadUpdates = true
                     self.activeAccountsValue!.currentAuth = authAccount
                 }
+                // OwpenGram: the built-in default wallpaper follows the active account's server (the account being
+                // signed in while there is none).
+                if hadUpdates {
+                    if let primary = self.activeAccountsValue!.primary {
+                        OwpengramThemeDefaults.setActiveAccount(basePath: primary.account.basePath, authorized: true)
+                    } else if let currentAuth = self.activeAccountsValue!.currentAuth {
+                        OwpengramThemeDefaults.setActiveAccount(basePath: currentAuth.basePath, authorized: false)
+                    }
+                }
                 if case .primary = stage {
                     if let primary = self.activeAccountsValue!.primary {
                         launchSyncMark(accountId: primary.account.id, .primaryReady)

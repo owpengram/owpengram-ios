@@ -331,13 +331,29 @@ public func customizeDefaultDarkPresentationTheme(theme: PresentationTheme, edit
     )
 }
 
-// OwpenGram: the Night grid's site-blue gradient (brand/wallpapers #14) instead of Telegram's violet-orange one.
-public let defaultDarkWallpaperGradientColors: [UIColor] = [
-    UIColor(rgb: 0x1e40af),
-    UIColor(rgb: 0x2563eb),
-    UIColor(rgb: 0x7db4ff),
-    UIColor(rgb: 0x5b9dff)
-]
+// OwpenGram: the built-in default follows the active account's server (`OwpengramThemeDefaults.grid`): the Night
+// grid's site-blue gradient (brand/wallpapers #14) on a self-hosted server, Telegram's violet-orange one on Telegram.
+public var defaultDarkWallpaperGradientColors: [UIColor] {
+    if OwpengramThemeDefaults.grid {
+        return [
+            UIColor(rgb: 0x1e40af),
+            UIColor(rgb: 0x2563eb),
+            UIColor(rgb: 0x7db4ff),
+            UIColor(rgb: 0x5b9dff)
+        ]
+    }
+    return [
+        UIColor(rgb: 0x598bf6),
+        UIColor(rgb: 0x7a5eef),
+        UIColor(rgb: 0xd67cff),
+        UIColor(rgb: 0xf38b58)
+    ]
+}
+
+// OwpenGram: the Night grid at the server's intensity; Telegram's -34.
+public var defaultDarkWallpaperIntensity: Int32 {
+    return OwpengramThemeDefaults.grid ? -55 : -34
+}
 
 public func makeDefaultDarkPresentationTheme(extendingThemeReference: PresentationThemeReference? = nil, preview: Bool) -> PresentationTheme {
     let rootNavigationBar = PresentationThemeRootNavigationBar(
@@ -732,8 +748,8 @@ public func makeDefaultDarkPresentationTheme(extendingThemeReference: Presentati
         badgeTextColor:  UIColor(rgb: 0x000000)
     )
 
-    // OwpenGram: Night grid (brand/wallpapers #14) at the server's intensity (Telegram: -34).
-    let defaultPatternWallpaper: TelegramWallpaper = defaultBuiltinWallpaper(data: .default, colors: defaultDarkWallpaperGradientColors.map(\.rgb), intensity: -55)
+    // OwpenGram: Night grid (brand/wallpapers #14) or Telegram's default, by the active account's server.
+    let defaultPatternWallpaper: TelegramWallpaper = defaultBuiltinWallpaper(data: .default, colors: defaultDarkWallpaperGradientColors.map(\.rgb), intensity: defaultDarkWallpaperIntensity)
     
     let chat = PresentationThemeChat(
         defaultWallpaper: defaultPatternWallpaper,

@@ -1004,8 +1004,8 @@ public func makeDefaultDayPresentationTheme(extendingThemeReference: Presentatio
         badgeTextColor: UIColor(rgb: 0xffffff)
     )
 
-    // OwpenGram: Daylight grid (brand/wallpapers #01) at the server's intensity, so it matches the server's entry.
-    let defaultPatternWallpaper: TelegramWallpaper = defaultBuiltinWallpaper(data: .default, colors: defaultBuiltinWallpaperGradientColors.map(\.rgb), intensity: 45)
+    // OwpenGram: Daylight grid (brand/wallpapers #01) or Telegram's default, by the active account's server.
+    let defaultPatternWallpaper: TelegramWallpaper = defaultBuiltinWallpaper(data: .default, colors: defaultBuiltinWallpaperGradientColors.map(\.rgb), intensity: defaultBuiltinWallpaperIntensity)
 
     let chat = PresentationThemeChat(
         defaultWallpaper: day ? .color(0xffffff) : defaultPatternWallpaper,
@@ -1107,13 +1107,29 @@ public let legacyBuiltinWallpaperGradientColors: [UIColor] = [
     UIColor(rgb: 0xd6e2ee)
 ]
 
-// OwpenGram: the Daylight grid's sky gradient (brand/wallpapers #01) instead of Telegram's green one.
-public let defaultBuiltinWallpaperGradientColors: [UIColor] = [
-    UIColor(rgb: 0xa9cdfa),
-    UIColor(rgb: 0xcfe3ff),
-    UIColor(rgb: 0xe8f1ff),
-    UIColor(rgb: 0x8fbaf5)
-]
+// OwpenGram: the built-in default follows the active account's server (`OwpengramThemeDefaults.grid`): the Daylight
+// grid's sky gradient (brand/wallpapers #01) on a self-hosted server, Telegram's green one on Telegram.
+public var defaultBuiltinWallpaperGradientColors: [UIColor] {
+    if OwpengramThemeDefaults.grid {
+        return [
+            UIColor(rgb: 0xa9cdfa),
+            UIColor(rgb: 0xcfe3ff),
+            UIColor(rgb: 0xe8f1ff),
+            UIColor(rgb: 0x8fbaf5)
+        ]
+    }
+    return [
+        UIColor(rgb: 0xdbddbb),
+        UIColor(rgb: 0x6ba587),
+        UIColor(rgb: 0xd5d88d),
+        UIColor(rgb: 0x88b884)
+    ]
+}
+
+// OwpenGram: the server's intensity for the Daylight grid, so it matches the server's entry; Telegram's default 50.
+public var defaultBuiltinWallpaperIntensity: Int32 {
+    return OwpengramThemeDefaults.grid ? 45 : 50
+}
 
 public struct BuiltinWallpaperData {
     var wallpaperId: Int64
@@ -1126,12 +1142,15 @@ public struct BuiltinWallpaperData {
 }
 
 public extension BuiltinWallpaperData {
-    // OwpenGram: the default pattern is our grid (brand/wallpapers/patterns/grid.tgv), the server's "owpg-grid"
-    // wallpaper (#01 Daylight grid; #14 Night grid shares the document and slug). The pattern and its "m" thumb are
-    // bundled (TelegramUI/Resources/owpg-grid.tgv, 8539481625598681626-m.resource, served by
-    // TelegramAccountAuxiliaryMethods), so it renders offline and on Telegram accounts too. Telegram's default was
-    // wallpaper 5951821522514477057 / slug fqv01SQemVIBAAAApND8LDRUhRU / file 5789658100176783156 (still bundled).
-    static let `default` = BuiltinWallpaperData(
+    // OwpenGram: the default pattern follows the active account's server (`OwpengramThemeDefaults.grid`). On a
+    // self-hosted server it is our grid (brand/wallpapers/patterns/grid.tgv), the server's "owpg-grid" wallpaper
+    // (#01 Daylight grid; #14 Night grid shares the document and slug); on Telegram it is Telegram's default. Both
+    // patterns and their "m" thumbs are bundled (TelegramUI/Resources/owpg-grid.tgv, 8539481625598681626-m.resource,
+    // served by TelegramAccountAuxiliaryMethods), so either renders offline and on any server.
+    static var `default`: BuiltinWallpaperData {
+        return OwpengramThemeDefaults.grid ? .owpengramGrid : .telegramDefault
+    }
+    static let owpengramGrid = BuiltinWallpaperData(
         wallpaperId: 5757235374498098954,
         wallpaperAccessHash: -2948159111276248421,
         slug: "owpg-grid",
@@ -1139,6 +1158,15 @@ public extension BuiltinWallpaperData {
         fileAccessHash: 9044930019064988585,
         datacenterId: 2,
         fileSize: 684
+    )
+    static let telegramDefault = BuiltinWallpaperData(
+        wallpaperId: 5951821522514477057,
+        wallpaperAccessHash: 542913527008942388,
+        slug: "fqv01SQemVIBAAAApND8LDRUhRU",
+        fileId: 5789658100176783156,
+        fileAccessHash: 2106033778341319685,
+        datacenterId: 4,
+        fileSize: 183832
     )
     static let legacy = BuiltinWallpaperData(
         wallpaperId: 5911458201550716931,

@@ -73,7 +73,9 @@ final class ThemeUpdateManagerImpl: ThemeUpdateManager {
         if previousIds != validIds {
             for id in validIds {
                 if let _ = self.contexts[id] {
-                } else if let (theme, isAutoNight) = themes[id], case let .cloud(info) = theme {
+                } else if let (theme, isAutoNight) = themes[id], case let .cloud(info) = theme, OwpengramThemeDefaults.ownsCloudTheme(id: info.theme.id, accountBasePath: self.account.basePath) {
+                    // OwpenGram: only the server the app-wide cloud theme came from refreshes it; another server does
+                    // not know the id, or has a theme of its own under it.
                     var currentTheme = theme
                     let account = self.account
                     let accountManager = self.sharedContext.accountManager

@@ -483,6 +483,8 @@ public func applyTheme(accountManager: AccountManager<TelegramAccountManagerType
         })
         
         if let theme = theme {
+            // OwpenGram: the theme stays app-wide, but only its server refreshes it (`OwpengramThemeDefaults`).
+            OwpengramThemeDefaults.setCloudThemeOwner(id: theme.id, accountBasePath: account.basePath)
             return installTheme(account: account, theme: theme, autoNight: autoNight)
         } else {
             return .complete()
@@ -557,6 +559,10 @@ func synchronizeCloudThemeOnce(accountManager: AccountManager<TelegramAccountMan
         guard let theme else {
             return .single(.answered(nextMillis: nil))
         }
+        // OwpenGram: a cloud theme applied from another server is not this server's to refresh.
+        if !OwpengramThemeDefaults.ownsCloudTheme(id: theme.id, accountBasePath: network.basePath) {
+            return .single(.answered(nextMillis: nil))
+        }
         return refreshAnswer(network.request(Api.functions.account.getTheme(format: telegramThemeFormat, theme: .inputTheme(.init(id: theme.id, accessHash: theme.accessHash)))))
         |> mapToSignal { answer -> Signal<RefreshOutcome, NoError> in
             switch answer {
@@ -599,7 +605,8 @@ func managedThemesUpdates(accountManager: AccountManager<TelegramAccountManagerT
     }
     |> mapToSignal { theme -> Signal<Void, NoError> in
         let _ = currentTheme.swap(theme)
-        if let theme = theme {
+        // OwpenGram: a cloud theme applied from another server is not this server's to refresh.
+        if let theme = theme, OwpengramThemeDefaults.ownsCloudTheme(id: theme.id, accountBasePath: network.basePath) {
             let poll = Signal<Void, NoError> { subscriber in
                 let actualTheme = currentTheme.with { $0 } ?? theme
                 return checkThemeUpdated(network: network, theme: actualTheme).start(next: { result in

@@ -25,6 +25,7 @@ import PremiumStarComponent
 import BundleIconComponent
 import ConfettiEffect
 import ItemShimmeringLoadingComponent
+import BotPaymentsUI
 
 private struct StarsProduct: Equatable {
     enum Option: Equatable {
@@ -33,7 +34,9 @@ private struct StarsProduct: Equatable {
     }
     
     let option: Option
-    let storeProduct: InAppPurchaseManager.Product
+    // OwpenGram: nil on a self-hosted server, whose options carry no App Store product; such a
+    // package is paid in the server's checkout (BotCheckoutController), not through StoreKit.
+    let storeProduct: InAppPurchaseManager.Product?
     
     var count: Int64 {
         switch self.option {
@@ -54,11 +57,22 @@ private struct StarsProduct: Equatable {
     }
     
     var id: String {
-        return self.storeProduct.id
+        if let storeProduct = self.storeProduct {
+            return storeProduct.id
+        }
+        return "owpengram_stars_\(self.count)"
     }
 
     var price: String {
-        return self.storeProduct.price
+        if let storeProduct = self.storeProduct {
+            return storeProduct.price
+        }
+        switch self.option {
+        case let .topUp(option):
+            return formatCurrencyAmount(option.amount, currency: option.currency)
+        case let .gift(option):
+            return formatCurrencyAmount(option.amount, currency: option.currency)
+        }
     }
 }
 
@@ -350,7 +364,7 @@ private final class StarsPurchaseScreenContentComponent: CombinedComponent {
                     ))
                     
                     let backgroundComponent: AnyComponent<Empty>?
-                    if product.storeProduct.id == context.component.selectedProductId {
+                    if product.id == context.component.selectedProductId {
                         backgroundComponent = AnyComponent(
                             ItemShimmeringLoadingComponent(
                                 color: environment.theme.list.itemAccentColor,
@@ -607,8 +621,12 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
             
             super.init()
             
+            // OwpenGram: a self-hosted server sells Stars through its own checkout, never the App Store:
+            // every option is listed without a store product (Telegram accounts keep stock behaviour).
+            let isOwpengramServer = OwpengramServers.server(accountBasePath: context.account.basePath) != nil
+            
             let availableProducts: Signal<[InAppPurchaseManager.Product], NoError>
-            if let inAppPurchaseManager = context.inAppPurchaseManager {
+            if let inAppPurchaseManager = context.inAppPurchaseManager, !isOwpengramServer {
                 availableProducts = inAppPurchaseManager.availableProducts
             } else {
                 availableProducts = .single([])
@@ -627,7 +645,9 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
                 |> map { availableProducts, options in
                     var products: [StarsProduct] = []
                     for option in options {
-                        if let product = availableProducts.first(where: { $0.id == option.storeProductId }) {
+                        if isOwpengramServer {
+                            products.append(StarsProduct(option: .gift(option), storeProduct: nil))
+                        } else if let product = availableProducts.first(where: { $0.id == option.storeProductId }) {
                             products.append(StarsProduct(option: .gift(option), storeProduct: product))
                         }
                     }
@@ -644,7 +664,9 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
                 |> map { availableProducts, options in
                     var products: [StarsProduct] = []
                     for option in options {
-                        if let product = availableProducts.first(where: { $0.id == option.storeProductId }) {
+                        if isOwpengramServer {
+                            products.append(StarsProduct(option: .topUp(option), storeProduct: nil))
+                        } else if let product = availableProducts.first(where: { $0.id == option.storeProductId }) {
                             products.append(StarsProduct(option: .topUp(option), storeProduct: product))
                         }
                     }
@@ -683,7 +705,11 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
         }
         
         func buy(product: StarsProduct) {
-            guard let inAppPurchaseManager = self.context.inAppPurchaseManager, self.progressProduct == nil else {
+            if product.storeProduct == nil {
+                self.buyWithPaymentForm(product: product)
+                return
+            }
+            guard let inAppPurchaseManager = self.context.inAppPurchaseManager, let storeProduct = product.storeProduct, self.progressProduct == nil else {
                 return
             }
             
@@ -691,7 +717,7 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
             self.updateInProgress(true)
             self.updated(transition: .easeInOut(duration: 0.2))
             
-            let (currency, amount) = product.storeProduct.priceCurrencyAndAmount
+            let (currency, amount) = storeProduct.priceCurrencyAndAmount
             let purpose: AppStoreTransactionPurpose
             switch self.purpose {
             case let .gift(peerId):
@@ -705,7 +731,7 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
                 if let strongSelf = self {
                     let presentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }
                     if available {
-                        strongSelf.paymentDisposable.set((inAppPurchaseManager.buyProduct(product.storeProduct, purpose: purpose)
+                        strongSelf.paymentDisposable.set((inAppPurchaseManager.buyProduct(storeProduct, purpose: purpose)
                         |> deliverOnMainQueue).start(next: { [weak self] status in
                             if let self, case .purchased = status {
                                 self.updateInProgress(false)
@@ -750,6 +776,73 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
                     }
                 }
             })
+        }
+        
+        // OwpenGram: a package without an App Store product (self-hosted server) is paid in the server's
+        // checkout. payments.getPaymentForm(inputInvoiceStars) answers a web payment form whose url is the
+        // server's /pay/<token> page; BotCheckoutController opens it like any web provider, the page posts
+        // payment_form_submit with {"type":"owpengram_crypto","checkout":<token>} credentials, and
+        // payments.sendPaymentForm answers with updateStarsBalance. Same path as tdesktop/Android/tweb.
+        private func buyWithPaymentForm(product: StarsProduct) {
+            guard self.progressProduct == nil else {
+                return
+            }
+            
+            let source: BotPaymentInvoiceSource
+            switch product.option {
+            case let .topUp(option):
+                source = .stars(option: option, peerId: self.purpose.commercialPeerId)
+            case let .gift(option):
+                guard case let .gift(peerId) = self.purpose else {
+                    return
+                }
+                source = .starsGift(peerId: peerId, count: option.count, currency: option.currency, amount: option.amount)
+            }
+            
+            self.progressProduct = product
+            self.updateInProgress(true)
+            self.updated(transition: .easeInOut(duration: 0.2))
+            
+            let context = self.context
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            self.paymentDisposable.set((BotCheckoutController.InputData.fetch(context: context, source: source)
+            |> deliverOnMainQueue).start(next: { [weak self] inputData in
+                guard let self else {
+                    return
+                }
+                self.progressProduct = nil
+                self.updateInProgress(false)
+                self.updated(transition: .easeInOut(duration: 0.2))
+                
+                let form = inputData.form
+                let invoice = TelegramMediaInvoice(
+                    title: presentationData.strings.Stars_Purchase_Stars(Int32(clamping: product.count)),
+                    description: "",
+                    photo: nil,
+                    receiptMessageId: nil,
+                    currency: form.invoice.currency,
+                    totalAmount: form.invoice.prices.reduce(0, { $0 + $1.amount }),
+                    startParam: "",
+                    extendedMedia: nil,
+                    subscriptionPeriod: nil,
+                    flags: form.invoice.isTest ? [.isTest] : [],
+                    version: 0
+                )
+                let checkoutController = BotCheckoutController(context: context, invoice: invoice, source: source, inputData: Promise<BotCheckoutController.InputData?>(inputData), completed: { [weak self] _, _ in
+                    self?.completion(product.count)
+                })
+                self.present(checkoutController)
+            }, error: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                self.progressProduct = nil
+                self.updateInProgress(false)
+                self.updated(transition: .easeInOut(duration: 0.2))
+                
+                let alertController = textAlertController(context: context, title: nil, text: presentationData.strings.Premium_Purchase_ErrorUnknown, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
+                self.present(alertController)
+            }))
         }
         
         func updateIsFocused(_ isFocused: Bool) {
@@ -892,7 +985,7 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
                         balance: state.starsState?.balance,
                         options: context.component.options,
                         purpose: context.component.purpose,
-                        selectedProductId: state.progressProduct?.storeProduct.id,
+                        selectedProductId: state.progressProduct?.id,
                         forceDark: context.component.forceDark,
                         products: state.products,
                         expanded: state.isExpanded,
@@ -1070,7 +1163,12 @@ public final class StarsPurchaseScreen: ViewControllerComponentContainer {
         }
         presentImpl = { [weak self] c in
             if let self {
-                self.present(c, in: .window(.root))
+                if c is BotCheckoutController {
+                    // OwpenGram: the server's Stars checkout, presented as a sheet like a bot invoice.
+                    self.present(c, in: .window(.root), with: ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
+                } else {
+                    self.present(c, in: .window(.root))
+                }
             }
         }
         completionImpl = { [weak self] stars in

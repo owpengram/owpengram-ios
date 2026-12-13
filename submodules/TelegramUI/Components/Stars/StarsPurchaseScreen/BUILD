@@ -39,6 +39,7 @@ swift_library(
         "//submodules/AnimatedStickerNode",
         "//submodules/TelegramAnimatedStickerNode",
         "//submodules/TelegramUI/Components/Stars/ItemShimmeringLoadingComponent",
+        "//submodules/BotPaymentsUI",
     ],
     visibility = [
         "//visibility:public",

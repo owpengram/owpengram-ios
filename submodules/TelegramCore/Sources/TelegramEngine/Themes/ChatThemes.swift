@@ -194,7 +194,20 @@ extension ChatTheme {
     }
 }
 
+// OwpenGram: the chat-theme list is cached app-wide (AccountManager shared data), but every server serves its own
+// list, with its own wallpaper documents and hash. One shared entry made accounts on different servers overwrite each
+// other's list (each sent the other server's hash) and resolve a chat's emoticon against another server's documents.
+// Telegram keeps the stock key; each self-hosted backend (scope = its host) gets its own entry.
+func owpengramChatThemesKey(network: Network) -> ValueBoxKey {
+    let scope = OwpengramServers.scopeKey(accountBasePath: network.basePath)
+    if scope.isEmpty {
+        return SharedDataKeys.chatThemes
+    }
+    return ValueBoxKey("owpengram.chatThemes." + scope)
+}
+
 func _internal_getChatThemes(accountManager: AccountManager<TelegramAccountManagerTypes>, network: Network, forceUpdate: Bool = false, onlyCached: Bool = false) -> Signal<[TelegramTheme], NoError> {
+    let chatThemesKey = owpengramChatThemesKey(network: network) // OwpenGram: per-server entry
     let fetch: ([TelegramTheme]?, Int64?) -> Signal<[TelegramTheme], NoError> = { current, hash in
         return network.request(Api.functions.account.getChatThemes(hash: hash ?? 0))
         |> retryRequestIfNotFrozen
@@ -210,7 +223,7 @@ func _internal_getChatThemes(accountManager: AccountManager<TelegramAccountManag
                         return .complete()
                     } else {
                         let _ = accountManager.transaction { transaction in
-                            transaction.updateSharedData(SharedDataKeys.chatThemes, { _ in
+                            transaction.updateSharedData(chatThemesKey, { _ in
                                 return PreferencesEntry(ChatThemes(chatThemes: result, hash: hash))
                             })
                         }.start()
@@ -225,10 +238,10 @@ func _internal_getChatThemes(accountManager: AccountManager<TelegramAccountManag
     if forceUpdate {
         return fetch(nil, nil)
     } else {
-        return accountManager.sharedData(keys: [SharedDataKeys.chatThemes])
+        return accountManager.sharedData(keys: [chatThemesKey])
         |> take(1)
         |> map { sharedData -> ([TelegramTheme], Int64) in
-            if let chatThemes = sharedData.entries[SharedDataKeys.chatThemes]?.get(ChatThemes.self) {
+            if let chatThemes = sharedData.entries[chatThemesKey]?.get(ChatThemes.self) {
                 return (chatThemes.chatThemes, chatThemes.hash)
             } else {
                 return ([], 0)
@@ -305,10 +318,11 @@ func synchronizeChatThemesOnce(accountManager: AccountManager<TelegramAccountMan
     if !enabled {
         return .single(.answered(nextMillis: nil))
     }
-    return accountManager.sharedData(keys: [SharedDataKeys.chatThemes])
+    let chatThemesKey = owpengramChatThemesKey(network: network) // OwpenGram: per-server entry
+    return accountManager.sharedData(keys: [chatThemesKey])
     |> take(1)
     |> map { sharedData -> ([TelegramTheme], Int64) in
-        if let chatThemes = sharedData.entries[SharedDataKeys.chatThemes]?.get(ChatThemes.self) {
+        if let chatThemes = sharedData.entries[chatThemesKey]?.get(ChatThemes.self) {
             return (chatThemes.chatThemes, chatThemes.hash)
         } else {
             return ([], 0)
@@ -329,7 +343,7 @@ func synchronizeChatThemesOnce(accountManager: AccountManager<TelegramAccountMan
                     return .single(.answered(nextMillis: nil))
                 }
                 return accountManager.transaction { transaction -> RefreshOutcome in
-                    transaction.updateSharedData(SharedDataKeys.chatThemes, { _ in
+                    transaction.updateSharedData(chatThemesKey, { _ in
                         return PreferencesEntry(ChatThemes(chatThemes: result, hash: hash))
                     })
                     return .answered(nextMillis: nil)

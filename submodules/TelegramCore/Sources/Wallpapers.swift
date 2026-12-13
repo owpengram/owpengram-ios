@@ -16,7 +16,9 @@ func _internal_telegramWallpapers(postbox: Postbox, network: Network, forceUpdat
                 case let .wallPapers(wallPapersData):
                     let (hash, wallpapers) = (wallPapersData.hash, wallPapersData.wallpapers)
                     var items: [TelegramWallpaper] = []
-                    var addedBuiltin = false
+                    // OwpenGram: a self-hosted server's gallery is its own catalogue; don't lead it with Telegram's
+                    // bundled legacy pattern (`.builtin`). Its default is the app's built-in default (owpg-grid).
+                    var addedBuiltin = OwpengramServers.server(accountBasePath: network.basePath) != nil
                     for apiWallpaper in wallpapers {
                         let wallpaper = TelegramWallpaper(apiWallpaper: apiWallpaper)
                         if case let .file(file) = wallpaper, !file.isDefault {

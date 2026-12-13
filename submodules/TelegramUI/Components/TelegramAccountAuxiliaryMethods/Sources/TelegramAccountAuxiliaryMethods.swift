@@ -86,7 +86,8 @@ public func makeTelegramAccountAuxiliaryMethods(uploadInBackground: ((Postbox, M
         } else if let wallpaperResource = resource as? WallpaperDataResource {
             let builtinWallpapers: [String] = [
                 "fqv01SQemVIBAAAApND8LDRUhRU",
-                "Ye7DfT2kCVIKAAAAhzXfrkdOjxs"
+                "Ye7DfT2kCVIKAAAAhzXfrkdOjxs",
+                "owpg-grid" // OwpenGram: our default pattern (BuiltinWallpaperData.default)
             ]
             if builtinWallpapers.contains(wallpaperResource.slug) {
                 if let url = getAppBundle().url(forResource: wallpaperResource.slug, withExtension: "tgv") {
@@ -104,7 +105,21 @@ public func makeTelegramAccountAuxiliaryMethods(uploadInBackground: ((Postbox, M
             }
             return nil
         } else if let cloudDocumentMediaResource = resource as? CloudDocumentMediaResource {
-            if cloudDocumentMediaResource.fileId == 5789658100176783156 {
+            // OwpenGram: the default grid pattern (BuiltinWallpaperData.default) comes from the bundle on every server.
+            if cloudDocumentMediaResource.fileId == 8539481625598681626 {
+                if let url = getAppBundle().url(forResource: "owpg-grid", withExtension: "tgv") {
+                    return Signal { subscriber in
+                        subscriber.putNext(.reset)
+                        if let data = try? Data(contentsOf: url, options: .mappedRead) {
+                            subscriber.putNext(.dataPart(resourceOffset: 0, data: data, range: 0 ..< Int64(data.count), complete: true))
+                        }
+                        
+                        return EmptyDisposable
+                    }
+                } else {
+                    return nil
+                }
+            } else if cloudDocumentMediaResource.fileId == 5789658100176783156 {
                 if let url = getAppBundle().url(forResource: "fqv01SQemVIBAAAApND8LDRUhRU", withExtension: "tgv") {
                     return Signal { subscriber in
                         subscriber.putNext(.reset)
@@ -132,8 +147,9 @@ public func makeTelegramAccountAuxiliaryMethods(uploadInBackground: ((Postbox, M
                 }
             }
         } else if let cloudDocumentSizeMediaResource = resource as? CloudDocumentSizeMediaResource {
-            if cloudDocumentSizeMediaResource.documentId == 5789658100176783156 && cloudDocumentSizeMediaResource.sizeSpec == "m" {
-                if let url = getAppBundle().url(forResource: "5789658100176783156-m", withExtension: "resource") {
+            // OwpenGram: the grid's "m" thumb as well as Telegram's.
+            if (cloudDocumentSizeMediaResource.documentId == 5789658100176783156 || cloudDocumentSizeMediaResource.documentId == 8539481625598681626) && cloudDocumentSizeMediaResource.sizeSpec == "m" {
+                if let url = getAppBundle().url(forResource: "\(cloudDocumentSizeMediaResource.documentId)-m", withExtension: "resource") {
                     return Signal { subscriber in
                         subscriber.putNext(.reset)
                         if let data = try? Data(contentsOf: url, options: .mappedRead) {

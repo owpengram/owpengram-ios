@@ -944,12 +944,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     self.activeAccountsValue!.primary = primary
                     if let primary {
                         OwpengramLocalization.accountBecameActive(primary.account, accountManager: self.accountManager)
-                        // OwpenGram: the chat wallpaper is per account; put the new primary account's in place
-                        OwpengramAccountWallpapers.accountBecameActive(accountManager: self.accountManager, accountId: primary.account.id)
                     }
-                } else if !removedIds.isEmpty, let primary {
-                    // OwpenGram: an account that left (logout) drops its own chat wallpapers
-                    OwpengramAccountWallpapers.accountBecameActive(accountManager: self.accountManager, accountId: primary.account.id)
                 }
                 if self.activeAccountsValue!.currentAuth?.id != authRecord?.0 {
                     hadUpdates = true

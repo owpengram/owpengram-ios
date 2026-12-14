@@ -496,7 +496,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: owpengramAccountEmail(context: context) != nil ? presentationData.strings.Passport_Email_Title : presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }
@@ -597,8 +597,30 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
 /// phone is a random display number; its server sends the signup email in the
 /// app config (owpengram_account_email), and that is shown instead.
 func owpengramOwnPhoneDisplay(context: AccountContext, phone: String?) -> String {
+    if let email = owpengramAccountEmail(context: context) {
+        return email
+    }
+    if let phone, owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
+        return ""
+    }
+    return phone.flatMap { formatPhoneNumber(context: context, number: $0) } ?? ""
+}
+
+/// OwpenGram: the own account's signup email (app config owpengram_account_email), if any.
+func owpengramAccountEmail(context: AccountContext) -> String? {
     if let data = context.currentAppConfiguration.with({ $0 }).data, let email = data["owpengram_account_email"] as? String, !email.isEmpty {
         return email
     }
-    return phone.flatMap { formatPhoneNumber(context: context, number: $0) } ?? ""
+    return nil
+}
+
+/// OwpenGram: on an email-signup server every account's phone is such a random
+/// display number (prefix email_signup_phone_prefixes, "888" by default),
+/// meaningless to people, so other people's are not shown at all.
+func owpengramIsEmailSignupStandInPhone(context: AccountContext, phone: String) -> Bool {
+    guard let data = context.currentAppConfiguration.with({ $0 }).data, let enabled = data["email_signup_enabled"] as? Bool, enabled else {
+        return false
+    }
+    let prefixes = (data["email_signup_phone_prefixes"] as? [String]) ?? ["888"]
+    return prefixes.contains(where: { !$0.isEmpty && phone.hasPrefix($0) })
 }

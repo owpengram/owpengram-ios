@@ -2254,7 +2254,16 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                     return
                 }
                 var actions: [ContextMenuAction] = []
-                if copyPhone, let phone = user.phone, !phone.isEmpty {
+                if copyPhone, let email = owpengramAccountEmail(context: strongSelf.context) {
+                    actions.append(ContextMenuAction(content: .text(title: strongSelf.presentationData.strings.Conversation_ContextMenuCopyEmail, accessibilityLabel: strongSelf.presentationData.strings.Conversation_ContextMenuCopyEmail), action: { [weak self] in
+                        if let strongSelf = self {
+                            UIPasteboard.general.string = email
+
+                            let presentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }
+                            strongSelf.controller?.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
+                        }
+                    }))
+                } else if copyPhone, let phone = user.phone, !phone.isEmpty, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phone) {
                     actions.append(ContextMenuAction(content: .text(title: strongSelf.presentationData.strings.Settings_CopyPhoneNumber, accessibilityLabel: strongSelf.presentationData.strings.Settings_CopyPhoneNumber), action: { [weak self] in
                         if let strongSelf = self {
                             UIPasteboard.general.string = formatPhoneNumber(context: strongSelf.context, number: phone)

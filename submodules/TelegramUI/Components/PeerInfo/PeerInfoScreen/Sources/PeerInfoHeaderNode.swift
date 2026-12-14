@@ -1317,7 +1317,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 var subtitle = owpengramOwnPhoneDisplay(context: self.context, phone: user.phone)
                 
                 if let mainUsername = user.addressName, !mainUsername.isEmpty {
-                    subtitle = "\(subtitle) • @\(mainUsername)"
+                    subtitle = subtitle.isEmpty ? "@\(mainUsername)" : "\(subtitle) • @\(mainUsername)"
                 }
                 subtitleStringText = subtitle
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: .white)

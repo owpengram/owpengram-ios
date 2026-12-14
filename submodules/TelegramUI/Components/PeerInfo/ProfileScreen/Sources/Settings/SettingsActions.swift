@@ -258,7 +258,7 @@ extension SettingsScreen {
             guard !self.presentAccountFrozenInfoIfNeeded() else {
                 return
             }
-            if case let .user(user) = self.currentData?.peer, let phoneNumber = user.phone {
+            if case let .user(user) = self.currentData?.peer, let phoneNumber = user.phone, !owpengramOwnEmailIdentity(context: context, phone: phoneNumber) {
                 let introController = PrivacyIntroController(context: context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak self] in
                     if let navigationController = self?.navigationController as? NavigationController {
                         navigationController.replaceTopController(ChangePhoneNumberController(context: context), animated: true)

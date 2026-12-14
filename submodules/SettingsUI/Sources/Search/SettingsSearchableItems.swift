@@ -214,12 +214,17 @@ private func profileSearchableItems(
             alternate: synonyms(strings.SettingsSearch_Synonyms_EditProfile_PhoneNumber),
             icon: icon,
             breadcrumbs: [strings.EditProfile_Title],
+            // OwpenGram: an email identity has no real number to change (this also serves the deep link).
+            isVisible: !owpengramOwnEmailIdentity(context: context, phone: nil),
             present: { context, _, present in
                 let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
                 |> deliverOnMainQueue).start(next: { peer in
                     var phoneNumber: String?
                     if case let .user(user) = peer {
                         phoneNumber = user.phone
+                    }
+                    if owpengramOwnEmailIdentity(context: context, phone: phoneNumber) {
+                        return
                     }
                     present(.push, PrivacyIntroController(context: context, mode: .changePhoneNumber(phoneNumber ?? ""), proceedAction: {
                         present(.push, ChangePhoneNumberController(context: context))

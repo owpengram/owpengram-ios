@@ -89,7 +89,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             items[.phone]!.append(PeerInfoScreenActionItem(id: 1, text: "Restore Subscription", action: {
                 interaction.openSettings(.premiumManagement)
             }))
-        } else if settings.suggestPhoneNumberConfirmation, case let .user(peer) = data.peer {
+        } else if settings.suggestPhoneNumberConfirmation, case let .user(peer) = data.peer, !owpengramOwnEmailIdentity(context: context, phone: peer.phone) {
             let phoneNumber = formatPhoneNumber(context: context, number: peer.phone ?? "")
             items[.phone]!.append(PeerInfoScreenInfoItem(id: 0, title: presentationData.strings.Settings_CheckPhoneNumberTitle(phoneNumber).string, text: .markdown(presentationData.strings.Settings_CheckPhoneNumberText), linkAction: { link in
                 if case .tap = link {
@@ -496,7 +496,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: owpengramAccountEmail(context: context) != nil ? presentationData.strings.Passport_Email_Title : presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: owpengramOwnEmailIdentity(context: context, phone: user.phone) ? presentationData.strings.Passport_Email_Title : presentationData.strings.Settings_PhoneNumber, icon: owpengramOwnEmailIdentity(context: context, phone: user.phone) ? PresentationResourcesSettings.email : PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }
@@ -604,23 +604,4 @@ func owpengramOwnPhoneDisplay(context: AccountContext, phone: String?) -> String
         return ""
     }
     return phone.flatMap { formatPhoneNumber(context: context, number: $0) } ?? ""
-}
-
-/// OwpenGram: the own account's signup email (app config owpengram_account_email), if any.
-func owpengramAccountEmail(context: AccountContext) -> String? {
-    if let data = context.currentAppConfiguration.with({ $0 }).data, let email = data["owpengram_account_email"] as? String, !email.isEmpty {
-        return email
-    }
-    return nil
-}
-
-/// OwpenGram: on an email-signup server every account's phone is such a random
-/// display number (prefix email_signup_phone_prefixes, "888" by default),
-/// meaningless to people, so other people's are not shown at all.
-func owpengramIsEmailSignupStandInPhone(context: AccountContext, phone: String) -> Bool {
-    guard let data = context.currentAppConfiguration.with({ $0 }).data, let enabled = data["email_signup_enabled"] as? Bool, enabled else {
-        return false
-    }
-    let prefixes = (data["email_signup_phone_prefixes"] as? [String]) ?? ["888"]
-    return prefixes.contains(where: { !$0.isEmpty && phone.hasPrefix($0) })
 }

@@ -127,6 +127,10 @@ final class ProfileMyProfileHandler: ProfileActionHandler {
         guard !environment.presentAccountFrozenInfoIfNeeded(), case let .user(user) = environment.data?.peer, let phoneNumber = user.phone else {
             return
         }
+        // OwpenGram: an email identity's number is only a stand-in, there is nothing to change.
+        if owpengramOwnEmailIdentity(context: context, phone: phoneNumber) {
+            return
+        }
         let introController = PrivacyIntroController(context: context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak environment] in
             if let navigationController = environment?.navigationController {
                 navigationController.replaceTopController(ChangePhoneNumberController(context: context), animated: true)

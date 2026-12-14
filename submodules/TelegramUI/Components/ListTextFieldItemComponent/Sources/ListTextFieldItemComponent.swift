@@ -38,6 +38,7 @@ public final class ListTextFieldItemComponent: Component {
     public let autocapitalizationType: UITextAutocapitalizationType
     public let autocorrectionType: UITextAutocorrectionType
     public let returnKeyType: UIReturnKeyType
+    public let keyboardType: UIKeyboardType
     public let isSecureTextEntry: Bool
     public let contentInsets: UIEdgeInsets
     public let updated: ((String) -> Void)?
@@ -57,6 +58,7 @@ public final class ListTextFieldItemComponent: Component {
         autocapitalizationType: UITextAutocapitalizationType = .sentences,
         autocorrectionType: UITextAutocorrectionType = .default,
         returnKeyType: UIReturnKeyType = .default,
+        keyboardType: UIKeyboardType = .default,
         isSecureTextEntry: Bool = false,
         contentInsets: UIEdgeInsets = .zero,
         updated: ((String) -> Void)?,
@@ -75,6 +77,7 @@ public final class ListTextFieldItemComponent: Component {
         self.autocapitalizationType = autocapitalizationType
         self.autocorrectionType = autocorrectionType
         self.returnKeyType = returnKeyType
+        self.keyboardType = keyboardType
         self.isSecureTextEntry = isSecureTextEntry
         self.contentInsets = contentInsets
         self.updated = updated
@@ -115,6 +118,9 @@ public final class ListTextFieldItemComponent: Component {
             return false
         }
         if lhs.returnKeyType != rhs.returnKeyType {
+            return false
+        }
+        if lhs.keyboardType != rhs.keyboardType {
             return false
         }
         if lhs.isSecureTextEntry != rhs.isSecureTextEntry {
@@ -261,6 +267,9 @@ public final class ListTextFieldItemComponent: Component {
             }
             if self.textField.returnKeyType != component.returnKeyType {
                 self.textField.returnKeyType = component.returnKeyType
+            }
+            if self.textField.keyboardType != component.keyboardType {
+                self.textField.keyboardType = component.keyboardType
             }
             if self.textField.isSecureTextEntry != component.isSecureTextEntry {
                 self.textField.isSecureTextEntry = component.isSecureTextEntry

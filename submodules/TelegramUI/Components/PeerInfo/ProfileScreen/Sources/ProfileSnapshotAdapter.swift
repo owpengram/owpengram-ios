@@ -202,7 +202,8 @@ extension ProfileSnapshot {
                 isSupport: user.flags.contains(.isSupport),
                 isDeleted: user.isDeleted,
                 isBlocked: cachedUserData?.isBlocked ?? false,
-                hasPhone: user.phone != nil,
+                // OwpenGram: on a server whose numbers are stand-ins another user's contact is never shared.
+                hasPhone: user.phone != nil && !owpengramHidesPhoneNumbers(context: context),
                 hasEncryptionKey: data.encryptionKeyFingerprint != nil,
                 sendsPaidMessages: cachedUserData?.sendPaidMessageStars != nil,
                 giftsDisallowed: cachedUserData?.disallowedGifts == TelegramDisallowedGifts.All,

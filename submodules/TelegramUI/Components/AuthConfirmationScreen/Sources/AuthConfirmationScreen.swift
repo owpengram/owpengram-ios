@@ -236,6 +236,28 @@ private final class AuthConfirmationSheetContent: CombinedComponent {
                 sourceTitle = domain
             }
             
+            // OwpenGram: on a server whose numbers are stand-ins the site gets the account's email (email and
+            // email_verified claims), only when allowed here.
+            let accountContext = self.forcedAccount?.0 ?? self.context
+            if owpengramHidesPhoneNumbers(context: accountContext), let email = owpengramAccountEmail(context: accountContext) {
+                let alertController = textAlertController(
+                    context: self.context,
+                    title: OwpengramEmailIdentityStrings.shareOwnEmailTitle,
+                    text: OwpengramEmailIdentityStrings.shareOwnEmailText(email: email, peerTitle: sourceTitle),
+                    actions: [
+                        TextAlertAction(type: .genericAction, title: presentationData.strings.AuthConfirmation_PhoneNumberConfirmation_Deny, action: {
+                            commit(false)
+                        }),
+                        TextAlertAction(type: .defaultAction, title: OwpengramEmailIdentityStrings.shareMyEmail(email: email), action: {
+                            commit(true)
+                        })
+                    ],
+                    actionLayout: .vertical
+                )
+                self.controller?.present(alertController, in: .window(.root))
+                return
+            }
+            
             let _ = (self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId))
             |> deliverOnMainQueue).start(next: { [weak self] peer in
                 guard let self, case let .user(user) = peer, let phone = user.phone else {

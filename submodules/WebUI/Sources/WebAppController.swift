@@ -2403,16 +2403,23 @@ public final class WebAppController: ViewController, AttachmentContainable {
                     requiresUnblock = true
                 }
                 
-                let text: String
+                var text: String
                 if requiresUnblock {
                     text = self.presentationData.strings.WebApp_SharePhoneConfirmationUnblock(botName).string
                 } else {
                     text = self.presentationData.strings.WebApp_SharePhoneConfirmation(botName).string
                 }
+                // OwpenGram: on a server whose numbers are stand-ins the bot gets the account's email (the server
+                // rewrites the shared stand-in), so the confirmation names it.
+                var title = self.presentationData.strings.WebApp_SharePhoneTitle
+                if owpengramHidesPhoneNumbers(context: self.context), let email = owpengramAccountEmail(context: self.context) {
+                    title = OwpengramEmailIdentityStrings.shareOwnEmailTitle
+                    text = OwpengramEmailIdentityStrings.shareOwnEmailText(email: email, peerTitle: botName)
+                }
                 
                 let alertController = AlertScreen(
                     context: self.context,
-                    title: self.presentationData.strings.WebApp_SharePhoneTitle,
+                    title: title,
                     text: text,
                     actions: [
                         .init(title: self.presentationData.strings.Common_Cancel, action: {

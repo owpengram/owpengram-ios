@@ -1862,7 +1862,12 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         if let addressName = peer.addressName, !addressName.isEmpty {
             codeLink = "https://t.me/\(peer.addressName ?? "")"
         } else if case let .user(peer) = peer {
-            codeLink = "https://t.me/+\(peer.phone ?? "")"
+            // OwpenGram: a stand-in number never becomes a t.me/+ link.
+            if owpengramHidesPhoneNumbers(context: context) {
+                codeLink = ""
+            } else {
+                codeLink = "https://t.me/+\(peer.phone ?? "")"
+            }
         } else if case .channel = peer {
             codeLink = "https://t.me/c/\(peer.id.id._internalGetInt64Value())"
         } else {

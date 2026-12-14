@@ -3700,7 +3700,16 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: strongSelf.presentationData.strings.ScheduledMessages_BotActionUnavailable, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
                     return
                 }
-                strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: strongSelf.presentationData.strings.Conversation_ShareBotContactConfirmationTitle, text: strongSelf.presentationData.strings.Conversation_ShareBotContactConfirmation, actions: [TextAlertAction(type: .genericAction, title: strongSelf.presentationData.strings.Common_Cancel, action: {}), TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {
+                // OwpenGram: on a server whose numbers are stand-ins the bot gets the account's email (the server rewrites
+                // the shared stand-in), so the confirmation names it.
+                var confirmationTitle = strongSelf.presentationData.strings.Conversation_ShareBotContactConfirmationTitle
+                var confirmationText = strongSelf.presentationData.strings.Conversation_ShareBotContactConfirmation
+                if owpengramHidesPhoneNumbers(context: strongSelf.context), let email = owpengramAccountEmail(context: strongSelf.context) {
+                    let peerTitle = strongSelf.presentationInterfaceState.renderedPeer?.chatMainPeer.flatMap { EnginePeer($0).compactDisplayTitle } ?? ""
+                    confirmationTitle = OwpengramEmailIdentityStrings.shareOwnEmailTitle
+                    confirmationText = OwpengramEmailIdentityStrings.shareOwnEmailText(email: email, peerTitle: peerTitle)
+                }
+                strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: confirmationTitle, text: confirmationText, actions: [TextAlertAction(type: .genericAction, title: strongSelf.presentationData.strings.Common_Cancel, action: {}), TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {
                     if let strongSelf = self {
                         let _ = (strongSelf.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: strongSelf.context.account.peerId))
                         |> mapToSignal { peer -> Signal<EnginePeer, NoError> in
@@ -9885,6 +9894,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 return
             }
             guard case let .user(user) = accountPeer, let phoneNumber = user.phone else {
+                return
+            }
+            // OwpenGram: a server whose numbers are stand-ins has no "share my phone number" (contacts.acceptContact).
+            if owpengramHidesPhoneNumbers(context: strongSelf.context) {
                 return
             }
             guard let peer = strongSelf.presentationInterfaceState.renderedPeer?.chatMainPeer as? TelegramUser else {

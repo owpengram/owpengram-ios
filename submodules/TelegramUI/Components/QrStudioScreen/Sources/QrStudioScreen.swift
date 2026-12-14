@@ -1967,7 +1967,12 @@ final class QrStudioScreenComponent: Component {
             if let addressName = peer.addressName, !addressName.isEmpty {
                 link = "https://t.me/\(addressName)"
             } else if case let .user(user) = peer {
-                link = "https://t.me/+\(user.phone ?? "")"
+                // OwpenGram: a stand-in number never becomes a t.me/+ link.
+                if owpengramHidesPhoneNumbers(context: component.context) {
+                    link = ""
+                } else {
+                    link = "https://t.me/+\(user.phone ?? "")"
+                }
             } else if case .channel = peer {
                 link = "https://t.me/c/\(peer.id.id._internalGetInt64Value())"
             } else {

@@ -736,6 +736,8 @@ final class LocationPickerControllerNode: ViewControllerTracingNode, CLLocationM
                             attribution = .foursquare
                         } else if venue.venue?.provider == "gplaces" {
                             attribution = .google
+                        } else if venue.venue?.provider == "osm" {
+                            attribution = .openStreetMap
                         }
                         entries.append(.venue(presentationData.theme, venue, queryId, resultId, index))
                         index += 1

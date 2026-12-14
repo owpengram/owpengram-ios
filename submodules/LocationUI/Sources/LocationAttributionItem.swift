@@ -10,6 +10,9 @@ import AppBundle
 enum LocationAttribution: Equatable {
     case foursquare
     case google
+    // OwpenGram: venues from the built-in @geo bot come from OpenStreetMap,
+    // whose licence (ODbL) requires crediting its contributors.
+    case openStreetMap
 }
 
 class LocationAttributionItem: ListViewItem {
@@ -60,6 +63,7 @@ class LocationAttributionItem: ListViewItem {
 
 private class LocationAttributionItemNode: ListViewItemNode {
     private var imageNode: ASImageNode
+    private let textNode: ImmediateTextNode
     
     private var item: LocationAttributionItem?
     private var layoutParams: ListViewItemLayoutParams?
@@ -69,9 +73,14 @@ private class LocationAttributionItemNode: ListViewItemNode {
         self.imageNode.displaysAsynchronously = false
         self.imageNode.displayWithoutProcessing = true
         
+        self.textNode = ImmediateTextNode()
+        self.textNode.displaysAsynchronously = false
+        self.textNode.maximumNumberOfLines = 1
+        
         super.init(layerBacked: false, rotated: false, seeThrough: false)
         
         self.addSubnode(self.imageNode)
+        self.addSubnode(self.textNode)
     }
     
     override func layoutForParams(_ params: ListViewItemLayoutParams, item: ListViewItem, neighbors: ListViewItemNeighbors) {
@@ -92,17 +101,15 @@ private class LocationAttributionItemNode: ListViewItemNode {
             let nodeLayout = ListViewItemNodeLayout(contentSize: contentSize, insets: UIEdgeInsets())
             
             return (nodeLayout, { [weak self] in
-                var updatedTheme: PresentationTheme?
-                if currentItem?.presentationData.theme !== item.presentationData.theme {
-                    updatedTheme = item.presentationData.theme
-                }
+                let needsUpdate = currentItem?.presentationData.theme !== item.presentationData.theme || currentItem?.attribution != item.attribution
                 
                 return (nil, { _ in
                     if let strongSelf = self {
                         strongSelf.item = item
                         strongSelf.layoutParams = params
                         
-                        if let _ = updatedTheme {
+                        if needsUpdate {
+                            strongSelf.textNode.attributedText = nil
                             switch item.attribution {
                                 case .foursquare:
                                     strongSelf.imageNode.image = generateTintedImage(image: UIImage(bundleImageName: "Location/FoursquareAttribution"), color: item.presentationData.theme.list.itemSecondaryTextColor)
@@ -112,8 +119,14 @@ private class LocationAttributionItemNode: ListViewItemNode {
                                     } else {
                                         strongSelf.imageNode.image = UIImage(bundleImageName: "Location/GoogleAttribution")
                                     }
+                                case .openStreetMap:
+                                    strongSelf.imageNode.image = nil
+                                    strongSelf.textNode.attributedText = NSAttributedString(string: "© OpenStreetMap contributors", font: Font.regular(13.0), textColor: item.presentationData.theme.list.itemSecondaryTextColor)
                             }
                         }
+                        
+                        let textSize = strongSelf.textNode.updateLayout(CGSize(width: max(1.0, params.width - params.leftInset - params.rightInset - 32.0), height: contentSize.height))
+                        strongSelf.textNode.frame = CGRect(x: floor((params.width - textSize.width) / 2.0), y: floor((contentSize.height - textSize.height) / 2.0), width: textSize.width, height: textSize.height)
                         
                         if let image = strongSelf.imageNode.image {
                             strongSelf.imageNode.frame = CGRect(x: floor((params.width - image.size.width) / 2.0), y: floor((contentSize.height - image.size.height) / 2.0), width: image.size.width, height: image.size.height)

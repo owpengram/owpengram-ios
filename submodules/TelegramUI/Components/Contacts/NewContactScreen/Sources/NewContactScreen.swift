@@ -506,8 +506,23 @@ final class NewContactScreenComponent: Component {
             
             if let peer = component.initialData.peer {
                 // OwpenGram: an email-signup server's stand-in number is not shown (as a hidden one, with nothing to
-                // be shared later).
-                if let phone = component.initialData.phoneNumber, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phone) {
+                // be shared later). A user whose phone carries an email (contract v2) shows it, read-only, where
+                // stock shows the number.
+                if let email = owpengramPeerEmail(context: component.context, phone: component.initialData.phoneNumber) {
+                    phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
+                        ListActionItemComponent(
+                            theme: theme,
+                            style: .glass,
+                            title: AnyComponent(VStack([
+                                AnyComponentWithIdentity(id: "title", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: OwpengramEmailIdentityStrings.email.lowercased(), font: Font.regular(14.0), textColor: theme.list.itemPrimaryTextColor))))),
+                                AnyComponentWithIdentity(id: "value", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: email, font: Font.regular(17.0), textColor: theme.list.itemAccentColor)))))
+                            ], alignment: .left, spacing: 4.0)),
+                            contentInsets: UIEdgeInsets(top: 15.0, left: 0.0, bottom: 15.0, right: 0.0),
+                            accessory: nil,
+                            action: nil
+                        )))
+                    )
+                } else if let phone = component.initialData.phoneNumber, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phone) {
                     phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
                         ListActionItemComponent(
                             theme: theme,
@@ -1233,7 +1248,42 @@ public class NewContactScreen: ViewControllerComponentContainer {
     
     fileprivate func complete(result: NewContactScreenComponent.Result) {
         let entities = generateChatInputTextEntities(result.note)
-        if let peer = result.peer {
+        if let peer = result.peer, let email = result.email, let encodedEmail = owpengramEncodedEmailLookup(email) {
+            // OwpenGram (contract v2): a person found by email is added the way stock imports a number:
+            // contacts.importContacts with the encoded email, so the server keeps the email as this contact's
+            // number (the owner-local fact) and the person is a contact here at once (ContactPeerIds updated
+            // from the result). contacts.addContact stays the fallback.
+            let context = self.context
+            let _ = (context.engine.contacts.importContact(
+                firstName: result.firstName,
+                lastName: result.lastName,
+                phoneNumber: encodedEmail,
+                noteText: result.note.string,
+                noteEntities: entities
+            )
+            |> mapToSignal { importedPeerId -> Signal<Never, NoError> in
+                if importedPeerId == peer.id {
+                    return .complete()
+                }
+                return context.engine.contacts.addContactInteractively(
+                    peerId: peer.id,
+                    firstName: result.firstName,
+                    lastName: result.lastName,
+                    phoneNumber: encodedEmail,
+                    noteText: result.note.string,
+                    noteEntities: entities,
+                    addToPrivacyExceptions: false
+                )
+                |> `catch` { _ -> Signal<Never, NoError> in
+                    return .complete()
+                }
+            }
+            |> deliverOnMainQueue).startStandalone(completed: { [weak self] in
+                if !result.syncContactToPhone {
+                    self?.completion(result.peer, nil, nil)
+                }
+            })
+        } else if let peer = result.peer {
             let _ = (self.context.engine.contacts.addContactInteractively(
                 peerId: peer.id,
                 firstName: result.firstName,

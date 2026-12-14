@@ -59,10 +59,15 @@ public func owpengramOwnEmailIdentity(context: AccountContext, phone: String?) -
 }
 
 /// A user's title where stock falls back to the number (a non-contact's chat title, a nameless user): on an
-/// email-signup server never the stand-in, but `title` (the name), else @username, else "Unknown user".
+/// email-signup server never the stand-in, but `title` (the name), else the email the phone carries (contract v2),
+/// else @username, else "Unknown user".
 public func owpengramTitleWithoutStandInPhone(context: AccountContext, user: TelegramUser, title: String, strings: PresentationStrings) -> String {
     guard title.isEmpty, let phone = user.phone, owpengramIsEmailSignupStandInPhone(context: context, phone: phone) else {
         return title
+    }
+    // Contract v2: where stock falls back to the number, a user whose phone carries an email gets the email.
+    if let email = owpengramPeerEmail(context: context, phone: phone) {
+        return email
     }
     if let username = user.addressName, !username.isEmpty {
         return "@\(username)"
@@ -95,6 +100,101 @@ public func owpengramEncodedEmailLookup(_ email: String) -> String? {
     return OwpengramServers.encodeEmailSignupPhone(trimmed)
 }
 
+// MARK: - Contract v2: another user's email travels in user.phone
+
+/// The email another user's `phone` carries on this account's server (contract v2: `user.phone` is
+/// `EncodeEmailPhone(email)`, decoded first), nil for an empty value, a digits-only stand-in or a real number.
+/// Official Telegram accounts and phone servers: always nil.
+public func owpengramPeerEmail(context: AccountContext, phone: String?) -> String? {
+    guard context.owpengramProductBrand != nil, let phone, !phone.isEmpty else {
+        return nil
+    }
+    return OwpengramIdentity.decodedEmail(phone: phone, appConfiguration: context.currentAppConfiguration.with { $0 })
+}
+
+/// Whether a contact search `query` matches the email `peer` carries: a prefix of the address, or any part of it
+/// once the query has three characters or an "@".
+public func owpengramPeerEmailMatches(context: AccountContext, peer: EnginePeer, query: String) -> Bool {
+    guard case let .user(user) = peer, let email = owpengramPeerEmail(context: context, phone: user.phone) else {
+        return false
+    }
+    let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if normalizedQuery.isEmpty {
+        return false
+    }
+    if email.hasPrefix(normalizedQuery) {
+        return true
+    }
+    if normalizedQuery.count >= 3 || normalizedQuery.contains("@") {
+        return email.contains(normalizedQuery)
+    }
+    return false
+}
+
+/// The contacts whose email matches `query` (local search on an email server matches the name, the username and the
+/// decoded email; Postbox's index covers the first two). Empty elsewhere.
+public func owpengramContactsMatchingEmail(context: AccountContext, query: String) -> Signal<[EnginePeer], NoError> {
+    guard owpengramIsEmailServer(context: context), !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return .single([])
+    }
+    return context.engine.data.get(TelegramEngine.EngineData.Item.Contacts.List(includePresences: false))
+    |> map { contactList -> [EnginePeer] in
+        return contactList.peers.filter { owpengramPeerEmailMatches(context: context, peer: $0, query: query) }
+    }
+}
+
+/// A full email typed into a search on an email server asks the server for that person (contacts.resolvePhone with
+/// the login encoding); nil elsewhere, for anything that is not a full address, and when nobody is found.
+public func owpengramResolveEmailQuery(context: AccountContext, query: String) -> Signal<EnginePeer?, NoError> {
+    guard owpengramIsEmailServer(context: context) else {
+        return .single(nil)
+    }
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let at = trimmed.firstIndex(of: "@"), trimmed[trimmed.index(after: at)...].contains("."), !trimmed.hasSuffix("."), let encoded = owpengramEncodedEmailLookup(trimmed) else {
+        return .single(nil)
+    }
+    return context.engine.peers.resolvePeerByPhone(phone: encoded, ageLimit: 60)
+    |> map { peer -> EnginePeer? in
+        if let peer, case .user = peer, peer.id != context.account.peerId {
+            return peer
+        }
+        return nil
+    }
+}
+
+/// Whether a contact picker that stock limits to "contacts with a phone" lists `peer`: on a server whose numbers are
+/// stand-ins only contacts that carry an email; elsewhere, as stock, those with a number.
+public func owpengramContactIsShareable(context: AccountContext, peer: EnginePeer) -> Bool {
+    guard case let .user(user) = peer else {
+        return true
+    }
+    let phone = user.phone ?? ""
+    if owpengramHidesPhoneNumbers(context: context) {
+        return owpengramPeerEmail(context: context, phone: phone) != nil
+    }
+    return !phone.isEmpty
+}
+
+/// A shared contact for a user whose phone carries an email (contract v2): `phone_number` "" and a vCard with EMAIL.
+public func owpengramEmailContactMedia(context: AccountContext, user: TelegramUser) -> TelegramMediaContact? {
+    guard let email = owpengramPeerEmail(context: context, phone: user.phone) else {
+        return nil
+    }
+    let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: user.firstName ?? "", lastName: user.lastName ?? "", phoneNumbers: []), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [DeviceContactEmailAddressData(label: "_$!<Other>!$_", value: email)], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
+    return TelegramMediaContact(firstName: user.firstName ?? "", lastName: user.lastName ?? "", phoneNumber: "", peerId: user.id, vCardData: contactData.serializedVCard())
+}
+
+/// Whether a picked contact carries an email (contract v2): such a selection is sent as vCards with EMAIL, without
+/// the stock flow that matches a number against the phonebook.
+public func owpengramContactSelectionCarriesEmail(context: AccountContext, peers: [ContactListPeer]) -> Bool {
+    return peers.contains(where: { peer in
+        if case let .peer(peer, _, _) = peer, case let .user(user) = peer {
+            return owpengramPeerEmail(context: context, phone: user.phone) != nil
+        }
+        return false
+    })
+}
+
 // MARK: - Strings (English only, as every OwpenGram string)
 
 public enum OwpengramEmailIdentityStrings {
@@ -104,7 +204,7 @@ public enum OwpengramEmailIdentityStrings {
     public static let emailIsContact = "This person is already in your contacts. [View >]()"
     public static let findMeByEmailTitle = "WHO CAN FIND ME BY MY EMAIL"
     public static let findMeByEmailInfo = "People who know your email can find you on this server only if they are allowed above."
-    public static let findMeByEmailRow = "Find Me by Email"
+    public static let whoCanSeeMyEmailTitle = "WHO CAN SEE MY EMAIL"
     public static let shareOwnEmailTitle = "Share Your Email"
 
     /// "Share your email name@example.com with <peer>?"

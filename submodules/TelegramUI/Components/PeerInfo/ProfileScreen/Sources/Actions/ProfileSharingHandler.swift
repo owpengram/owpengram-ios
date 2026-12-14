@@ -51,7 +51,14 @@ final class ProfileSharingHandler: ProfileActionHandler {
         case .copyPhone:
             self.copyPhone()
         case .copyEmail:
-            if let email = owpengramAccountEmail(context: self.environment.context) {
+            let context = self.environment.context
+            var email: String?
+            if case let .user(user) = self.environment.userPeer, user.id != context.account.peerId {
+                email = owpengramPeerEmail(context: context, phone: user.phone)
+            } else {
+                email = owpengramAccountEmail(context: context)
+            }
+            if let email {
                 UIPasteboard.general.string = email
                 self.copyToast(self.environment.presentationData.strings.Conversation_EmailCopied)
             }

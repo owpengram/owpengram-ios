@@ -2792,7 +2792,17 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     foundRemotePeers = (
                         .single((currentRemotePeersValue.0, currentRemotePeersValue.1, currentRemotePeersValue.2, true))
                         |> then(
-                            globalPeerSearchContext.searchRemotePeers(engine: context.engine, query: query)
+                            combineLatest(
+                                globalPeerSearchContext.searchRemotePeers(engine: context.engine, query: query),
+                                // OwpenGram (contract v2): a full email asks the server for that person.
+                                owpengramResolveEmailQuery(context: context, query: query)
+                            )
+                            |> map { result, emailPeer -> ([FoundPeer], [FoundPeer]) in
+                                guard let emailPeer, !result.0.contains(where: { $0.peer.id == emailPeer.id }), !result.1.contains(where: { $0.peer.id == emailPeer.id }) else {
+                                    return result
+                                }
+                                return (result.0, [FoundPeer(peer: emailPeer, subscribers: nil)] + result.1)
+                            }
                             |> mapToSignal { result in
                                 return context.engine.peers.searchAdPeers(query: query)
                                 |> map { adPeers in

@@ -66,8 +66,42 @@ public enum OwpengramIdentity {
         return prefixes.contains(where: { !$0.isEmpty && digits.hasPrefix($0) })
     }
 
+    /// The email address `phone` carries (contract v2: a peer's email reaches the client as
+    /// `user.phone = EncodeEmailPhone(email)`), or nil when it is a digits-only stand-in or a real number.
+    /// Decode first: a value with a stand-in prefix and at least one letter that decodes to an address with
+    /// exactly one "@" is an email.
+    public static func decodedEmail(phone: String) -> String? {
+        var value = phone.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if value.hasPrefix("+") {
+            value.removeFirst()
+        }
+        guard value.contains(where: { $0 >= "a" && $0 <= "z" }) else {
+            return nil
+        }
+        guard let email = OwpengramServers.decodeEmailSignupPhone(value) else {
+            return nil
+        }
+        let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
+            return nil
+        }
+        return email
+    }
+
+    /// `decodedEmail(phone:)` on a server whose numbers are stand-ins and whose prefixes `phone` has.
+    public static func decodedEmail(phone: String, appConfiguration: AppConfiguration) -> String? {
+        guard self.kind(appConfiguration: appConfiguration).hidesPhoneNumbers else {
+            return nil
+        }
+        guard self.hasStandInPrefix(phone, prefixes: self.standInPrefixes(appConfiguration: appConfiguration)) else {
+            return nil
+        }
+        return self.decodedEmail(phone: phone)
+    }
+
     /// Whether `phone` is a stand-in number on a server with this app config: the server's numbers are
-    /// stand-ins and the number has one of its prefixes.
+    /// stand-ins and the number has one of its prefixes. An encoded email (`decodedEmail`) has the prefix too:
+    /// it is never shown, dialled or exported as a number either; callers that show the email decode it first.
     public static func isStandInPhone(_ phone: String, appConfiguration: AppConfiguration) -> Bool {
         guard self.kind(appConfiguration: appConfiguration).hidesPhoneNumbers else {
             return false

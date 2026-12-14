@@ -2082,7 +2082,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                                 }
                                 textEnqueueMessage = .message(text: text.string, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: nil, replyToMessageId: nil, replyToStoryId: focusedStoryId, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
                             }
-                            if peers.count > 1 {
+                            if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: component.context, peers: peers) {
                                 var enqueueMessages: [EnqueueMessage] = []
                                 if let textEnqueueMessage = textEnqueueMessage {
                                     enqueueMessages.append(textEnqueueMessage)
@@ -2091,6 +2091,12 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                                     var media: TelegramMediaContact?
                                     switch peer {
                                     case let .peer(contact, _, _):
+                                        // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
+                                        // and no number.
+                                        if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: component.context, user: user) {
+                                            media = emailMedia
+                                            break
+                                        }
                                         guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phoneNumber) else {
                                             continue
                                         }

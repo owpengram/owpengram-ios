@@ -60,7 +60,8 @@ extension ProfileSnapshot {
         // OwpenGram: on an email-signup server the number is a random stand-in: a nameless user's title is never it,
         // the own account's row holds its login email instead, other people's stand-ins are not shown.
         let title = owpengramTitleWithoutStandInPhone(context: context, user: user, title: peer.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder), strings: strings)
-        let ownEmail = user.id == context.account.peerId ? owpengramAccountEmail(context: context) : nil
+        // Contract v2: another user's email travels in user.phone and takes the number's row.
+        let ownEmail = user.id == context.account.peerId ? owpengramAccountEmail(context: context) : owpengramPeerEmail(context: context, phone: user.phone)
         let displayPhone: String? = ownEmail ?? user.phone.flatMap { phone -> String? in
             if phone.isEmpty || owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
                 return nil

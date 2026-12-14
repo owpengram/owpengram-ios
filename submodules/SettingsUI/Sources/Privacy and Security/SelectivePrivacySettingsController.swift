@@ -968,18 +968,8 @@ private struct SelectivePrivacySettingsControllerState: Equatable {
     }
 }
 
-private func selectivePrivacySettingsControllerEntries(presentationData: PresentationData, kind: SelectivePrivacySettingsKind, state: SelectivePrivacySettingsControllerState, peerName: String, phoneNumber: String, peer: EnginePeer?, birthday: TelegramBirthday?, publicPhoto: TelegramMediaImage??, owpengramEmailDiscoveryOnly: Bool = false) -> [SelectivePrivacySettingsEntry] {
+private func selectivePrivacySettingsControllerEntries(presentationData: PresentationData, kind: SelectivePrivacySettingsKind, state: SelectivePrivacySettingsControllerState, peerName: String, phoneNumber: String, peer: EnginePeer?, birthday: TelegramBirthday?, publicPhoto: TelegramMediaImage??, owpengramEmailServer: Bool = false) -> [SelectivePrivacySettingsEntry] {
     var entries: [SelectivePrivacySettingsEntry] = []
-    
-    // OwpenGram: on an email server nobody sees the number (the server never sends it), so the phone screen is only
-    // "who can find me by my email" (privacyKeyAddedByPhone there).
-    if case .phoneNumber = kind, owpengramEmailDiscoveryOnly {
-        entries.append(.phoneDiscoveryHeader(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailTitle))
-        entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
-        entries.append(.phoneDiscoveryMyContacts(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenContacts, state.phoneDiscoveryEnabled == false))
-        entries.append(.phoneDiscoveryInfo(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailInfo, ""))
-        return entries
-    }
     
     let isPremium = peer?.isPremium ?? false
     
@@ -1018,8 +1008,9 @@ private func selectivePrivacySettingsControllerEntries(presentationData: Present
             disableForText = presentationData.strings.Privacy_GroupsAndChannels_NeverAllow
             enableForText = presentationData.strings.Privacy_GroupsAndChannels_AlwaysAllow
         case .phoneNumber:
-            settingTitle = presentationData.strings.PrivacyPhoneNumberSettings_WhoCanSeeMyPhoneNumber
-            if state.setting == .nobody || phoneNumber.isEmpty {
+            // OwpenGram: on an email server this key is "who can see my email"; there is no t.me/+ link.
+            settingTitle = owpengramEmailServer ? OwpengramEmailIdentityStrings.whoCanSeeMyEmailTitle : presentationData.strings.PrivacyPhoneNumberSettings_WhoCanSeeMyPhoneNumber
+            if state.setting == .nobody || phoneNumber.isEmpty || owpengramEmailServer {
                 settingInfoText = nil
             } else {
                 settingInfoText = presentationData.strings.PrivacyPhoneNumberSettings_CustomPublicLink("+\(phoneNumber)").string
@@ -1105,7 +1096,13 @@ private func selectivePrivacySettingsControllerEntries(presentationData: Present
     if let settingInfoText = settingInfoText {
         entries.append(.settingInfo(presentationData.theme, settingInfoText, settingInfoLink))
     }
-    if case .phoneNumber = kind {
+    if case .phoneNumber = kind, owpengramEmailServer {
+        // OwpenGram: privacyKeyAddedByPhone is "who can find me by my email" on an email server.
+        entries.append(.phoneDiscoveryHeader(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailTitle))
+        entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
+        entries.append(.phoneDiscoveryMyContacts(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenContacts, state.phoneDiscoveryEnabled == false))
+        entries.append(.phoneDiscoveryInfo(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailInfo, ""))
+    } else if case .phoneNumber = kind {
         entries.append(.phoneDiscoveryHeader(presentationData.theme, presentationData.strings.PrivacyPhoneNumberSettings_DiscoveryHeader))
         entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
         entries.append(.phoneDiscoveryMyContacts(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenContacts, state.phoneDiscoveryEnabled == false))
@@ -1738,7 +1735,7 @@ public func selectivePrivacySettingsController(
             phoneNumber = user.phone ?? ""
         }
         // OwpenGram: an email-signup server's stand-in number gets no public t.me/+ link. On an email server the
-        // number has no meaning: the screen is only "who can find me by my email".
+        // screen is "Email": who can see my email, who can find me by it.
         if owpengramIsEmailSignupStandInPhone(context: context, phone: phoneNumber) {
             phoneNumber = ""
         }
@@ -1757,7 +1754,7 @@ public func selectivePrivacySettingsController(
         case .forwards:
             title = presentationData.strings.Privacy_Forwards
         case .phoneNumber:
-            title = owpengramEmailServer ? OwpengramEmailIdentityStrings.findMeByEmailRow : presentationData.strings.Privacy_PhoneNumber
+            title = owpengramEmailServer ? OwpengramEmailIdentityStrings.email : presentationData.strings.Privacy_PhoneNumber
         case .voiceMessages:
             title = presentationData.strings.Privacy_VoiceMessages
         case .bio:
@@ -1770,7 +1767,7 @@ public func selectivePrivacySettingsController(
             title = presentationData.strings.Privacy_Gifts
         }
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: selectivePrivacySettingsControllerEntries(presentationData: presentationData, kind: kind, state: state, peerName: peerName ?? "", phoneNumber: phoneNumber, peer: peer, birthday: birthday, publicPhoto: publicPhoto.knownValue, owpengramEmailDiscoveryOnly: owpengramEmailServer), style: .blocks, animateChanges: true)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: selectivePrivacySettingsControllerEntries(presentationData: presentationData, kind: kind, state: state, peerName: peerName ?? "", phoneNumber: phoneNumber, peer: peer, birthday: birthday, publicPhoto: publicPhoto.knownValue, owpengramEmailServer: owpengramEmailServer), style: .blocks, animateChanges: true)
         
         return (controllerState, (listState, arguments))
     } |> afterDisposed {

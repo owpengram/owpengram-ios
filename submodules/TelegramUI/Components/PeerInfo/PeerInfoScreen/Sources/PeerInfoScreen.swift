@@ -158,6 +158,8 @@ enum PeerInfoMemberAction {
 enum PeerInfoContextSubject {
     case bio
     case phone(String)
+    /// OwpenGram: another user's email (contract v2), shown where the number is.
+    case email(String)
     case link(customLink: String?)
     case businessHours(String)
     case businessLocation(String)

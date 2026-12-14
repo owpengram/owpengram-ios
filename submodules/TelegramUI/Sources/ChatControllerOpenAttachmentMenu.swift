@@ -799,7 +799,7 @@ extension ChatControllerImpl {
                                     }
                                     textEnqueueMessage = .message(text: text.string, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: strongSelf.chatLocation.threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
                                 }
-                                if peers.count > 1 {
+                                if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: strongSelf.context, peers: peers) {
                                     var enqueueMessages: [EnqueueMessage] = []
                                     if let textEnqueueMessage = textEnqueueMessage {
                                         enqueueMessages.append(textEnqueueMessage)
@@ -808,6 +808,12 @@ extension ChatControllerImpl {
                                         var media: TelegramMediaContact?
                                         switch peer {
                                         case let .peer(contact, _, _):
+                                            // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
+                                            // and no number.
+                                            if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: strongSelf.context, user: user) {
+                                                media = emailMedia
+                                                break
+                                            }
                                             guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
                                                 continue
                                             }
@@ -1961,12 +1967,18 @@ extension ChatControllerImpl {
         self.controllerNavigationDisposable.set((contactsController.result
         |> deliverOnMainQueue).startStrict(next: { [weak self] peers in
             if let strongSelf = self, let (peers, _, _, _, _, _) = peers {
-                if peers.count > 1 {
+                if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: strongSelf.context, peers: peers) {
                     var enqueueMessages: [EnqueueMessage] = []
                     for peer in peers {
                         var media: TelegramMediaContact?
                         switch peer {
                             case let .peer(contact, _, _):
+                                // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
+                                // and no number.
+                                if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: strongSelf.context, user: user) {
+                                    media = emailMedia
+                                    break
+                                }
                                 guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
                                     continue
                                 }

@@ -1530,12 +1530,38 @@ public final class ContactListNode: ASDisplayNode {
                             return (peers.map({ FoundPeer(peer: $0, subscribers: nil) }), presences)
                         }
                     }
+                    // OwpenGram (contract v2): on an email server local search also matches the contacts' decoded
+                    // emails, and a full email asks the server for that person.
+                    let foundLocalContactsWithEmail: Signal<([FoundPeer], [EnginePeer.Id: EnginePeer.Presence]), NoError> = combineLatest(
+                        foundLocalContacts,
+                        owpengramContactsMatchingEmail(context: context, query: query)
+                    )
+                    |> map { found, emailPeers -> ([FoundPeer], [EnginePeer.Id: EnginePeer.Presence]) in
+                        if emailPeers.isEmpty {
+                            return found
+                        }
+                        var peers = found.0
+                        var peerIds = Set(peers.map(\.peer.id))
+                        for peer in emailPeers where !peerIds.contains(peer.id) {
+                            peerIds.insert(peer.id)
+                            peers.append(FoundPeer(peer: peer, subscribers: nil))
+                        }
+                        return (peers, found.1)
+                    }
                     var foundRemoteContacts: Signal<([FoundPeer], [FoundPeer]), NoError> = .single(([], []))
                     if globalSearch {
                         foundRemoteContacts = foundRemoteContacts
                         |> then(
-                            context.engine.contacts.searchRemotePeers(query: query)
-                            |> map { ($0.0, $0.1) }
+                            combineLatest(
+                                context.engine.contacts.searchRemotePeers(query: query),
+                                owpengramResolveEmailQuery(context: context, query: query)
+                            )
+                            |> map { found, emailPeer -> ([FoundPeer], [FoundPeer]) in
+                                guard let emailPeer, !found.0.contains(where: { $0.peer.id == emailPeer.id }), !found.1.contains(where: { $0.peer.id == emailPeer.id }) else {
+                                    return (found.0, found.1)
+                                }
+                                return (found.0, [FoundPeer(peer: emailPeer, subscribers: nil)] + found.1)
+                            }
                             |> delay(0.2, queue: Queue.concurrentDefaultQueue())
                         )
                     }
@@ -1556,7 +1582,7 @@ public final class ContactListNode: ASDisplayNode {
                     
                     let foundPeers = Promise<FoundPeers>()
                     foundPeers.set(combineLatest(
-                        foundLocalContacts,
+                        foundLocalContactsWithEmail,
                         foundRemoteContacts
                     )
                    |> map { foundLocalContacts, foundRemoteContacts -> FoundPeers in
@@ -1665,6 +1691,11 @@ public final class ContactListNode: ASDisplayNode {
                                 if existingPeerIds.contains(peer.peer.id) || pendingRemovalPeerIds.contains(peer.peer.id) {
                                     continue
                                 }
+                                // OwpenGram: a picker of contacts with a phone lists, on a server whose numbers are
+                                // stand-ins, those with an email.
+                                if requirePhoneNumbers && owpengramHidesPhoneNumbers(context: context) && !owpengramContactIsShareable(context: context, peer: peer.peer) {
+                                    continue
+                                }
                                 existingPeerIds.insert(peer.peer.id)
                                 peers.append(.peer(peer: peer.peer, isGlobal: false, participantCount: peer.subscribers))
                                 if searchDeviceContacts,
@@ -1675,9 +1706,8 @@ public final class ContactListNode: ASDisplayNode {
                             }
                             for peer in remotePeers.0 {
                                 let matches: Bool
-                                if case let .user(user) = peer.peer {
-                                    let phone = user.phone ?? ""
-                                    if requirePhoneNumbers && phone.isEmpty {
+                                if case .user = peer.peer {
+                                    if requirePhoneNumbers && !owpengramContactIsShareable(context: context, peer: peer.peer) {
                                         matches = false
                                     } else {
                                         matches = true
@@ -1713,9 +1743,8 @@ public final class ContactListNode: ASDisplayNode {
                             }
                             for peer in remotePeers.1 {
                                 let matches: Bool
-                                if case let .user(user) = peer.peer {
-                                    let phone = user.phone ?? ""
-                                    if requirePhoneNumbers && phone.isEmpty {
+                                if case .user = peer.peer {
+                                    if requirePhoneNumbers && !owpengramContactIsShareable(context: context, peer: peer.peer) {
                                         matches = false
                                     } else {
                                         matches = true
@@ -1977,12 +2006,9 @@ public final class ContactListNode: ASDisplayNode {
                             peers = peers.filter { contact in
                                 switch contact {
                                 case let .peer(peer, _, _):
-                                    if requirePhoneNumbers,
-                                       case let .user(user) = peer {
-                                        let phone = user.phone ?? ""
-                                        if phone.isEmpty {
-                                            return false
-                                        }
+                                    // OwpenGram: on a server whose numbers are stand-ins, contacts with an email.
+                                    if requirePhoneNumbers, case .user = peer, !owpengramContactIsShareable(context: context, peer: peer) {
+                                        return false
                                     }
                                     return !existingPeerIds.contains(peer.id) && !pendingRemovalPeerIds.contains(peer.id)
                                 default:

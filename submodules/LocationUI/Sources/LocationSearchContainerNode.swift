@@ -130,6 +130,7 @@ final class LocationSearchContainerNode: ASDisplayNode {
         self.context = context
         self.interaction = interaction
         self.story = story
+        let venuesEnabled = locationPickerVenuesEnabled(context: context)
                 
         let presentationData = updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }
         self.presentationData = presentationData
@@ -183,7 +184,7 @@ final class LocationSearchContainerNode: ASDisplayNode {
         }
         |> mapToSignal { query -> Signal<([LocationSearchEntry], String)?, NoError> in
             if let query, !query.isEmpty {
-                let venuesResult: Signal<ChatContextResultCollection?, NoError> = locationPickerVenuesEnabled ? nearbyVenues(context: context, story: story, latitude: coordinate.latitude, longitude: coordinate.longitude, query: query) : .single(nil)
+                let venuesResult: Signal<ChatContextResultCollection?, NoError> = venuesEnabled ? nearbyVenues(context: context, story: story, latitude: coordinate.latitude, longitude: coordinate.longitude, query: query) : .single(nil)
                 let foundVenues = venuesResult
                 |> afterCompleted {
                     isSearching.set(false)

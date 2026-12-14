@@ -50,7 +50,12 @@ class LocationPickerInteraction {
     }
 }
 
-let locationPickerVenuesEnabled = false
+// OwpenGram: the venue list (nearby places, place search) is shown for accounts of self-hosted servers, which name
+// a venue bot in help.getConfig venue_search_username (the built-in @geo with OpenStreetMap places on OwpenGram
+// servers); official Telegram accounts keep it off, as upstream does (c710a68b47 "disable venue list").
+func locationPickerVenuesEnabled(context: AccountContext) -> Bool {
+    return OwpengramServers.server(accountBasePath: context.account.basePath) != nil
+}
 
 public final class LocationPickerController: ViewController, AttachmentContainable {
     public enum Source: Equatable {

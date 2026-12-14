@@ -510,7 +510,8 @@ public final class PresentationCallManagerImpl: PresentationCallManager {
                         return
                     }
                     var phoneNumber: String?
-                    if case let .user(peer) = peer, let phone = peer.phone {
+                    // OwpenGram: a server whose numbers are stand-ins gives CallKit the generic handle.
+                    if case let .user(peer) = peer, let phone = peer.phone, !owpengramHidesPhoneNumbers(context: context) {
                         phoneNumber = formatPhoneNumber(context: context, number: phone)
                     }
                     strongSelf.callKitIntegration?.startCall(context: context, peerId: peerId, phoneNumber: phoneNumber, localContactId: localContactId, isVideo: isVideo, displayTitle: peer.debugDisplayTitle, completion: { [weak self] error in

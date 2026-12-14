@@ -790,7 +790,8 @@ public final class PresentationCallImpl: PresentationCall {
                     if !self.reportedIncomingCall, let stableId = sessionState.stableId {
                         self.reportedIncomingCall = true
                         var phoneNumber: String?
-                        if case let .user(peer) = self.peer, let phone = peer.phone {
+                        // OwpenGram: a server whose numbers are stand-ins gives CallKit the generic handle.
+                        if case let .user(peer) = self.peer, let phone = peer.phone, !owpengramHidesPhoneNumbers(context: self.context) {
                             phoneNumber = formatPhoneNumber(context: self.context, number: phone)
                         }
                         self.callKitIntegration?.reportIncomingCall(

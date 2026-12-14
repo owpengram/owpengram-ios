@@ -167,16 +167,26 @@ func matchingCloudContact(postbox: Postbox, peerId: PeerId) -> Signal<TelegramUs
     }
 }
 
+/// OwpenGram: whether the account Siri works with is on a self-hosted server (set when it is opened). There a
+/// stand-in number ("888…", email servers) never becomes a phone handle.
+let owpengramSiriAccountIsSelfHosted = Atomic<Bool>(value: false)
+
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
 func personWithUser(stableId: String, user: TelegramUser) -> INPerson {
     var nameComponents = PersonNameComponents()
     nameComponents.givenName = user.firstName
     nameComponents.familyName = user.lastName
+    var phone = user.phone
+    if let value = phone, owpengramSiriAccountIsSelfHosted.with({ $0 }), OwpengramIdentity.hasStandInPrefix(value, prefixes: OwpengramIdentity.defaultStandInPrefixes) {
+        phone = nil
+    }
     let personHandle: INPersonHandle
-    if let phone = user.phone {
+    if let phone {
         personHandle = INPersonHandle(value: formatPhoneNumber(phone), type: .phoneNumber)
     } else if let username = user.addressName {
         personHandle = INPersonHandle(value: "@\(username)", type: .unknown)
+    } else if user.phone != nil && phone == nil {
+        personHandle = INPersonHandle(value: "tg\(user.id.toInt64())", type: .unknown)
     } else {
         personHandle = INPersonHandle(value: user.nameOrPhone, type: .unknown)
     }

@@ -75,9 +75,18 @@ private final class DeviceSpecificContactImportContexts {
             if context.reference != reference {
                 context.reference = reference
                 
-                let signal = TelegramEngine(account: account).data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
-                |> map { peer -> String? in
+                // OwpenGram: on a server whose numbers are stand-ins (an email server) nothing is written to the phonebook.
+                let isSelfHosted = OwpengramServers.productBrandName(accountBasePath: account.basePath) != nil
+                let engine = TelegramEngine(account: account)
+                let signal = combineLatest(
+                    engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId)),
+                    engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.App())
+                )
+                |> map { peer, appConfiguration -> String? in
                     if case let .user(user) = peer {
+                        if isSelfHosted && OwpengramIdentity.kind(appConfiguration: appConfiguration).hidesPhoneNumbers {
+                            return nil
+                        }
                         return user.phone
                     } else {
                         return nil

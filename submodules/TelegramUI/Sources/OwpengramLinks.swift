@@ -144,6 +144,10 @@ func owpengramRouteExternalUrl(context: AccountContext, url: URL) -> OwpengramEx
     }
     let registry = OwpengramLinkHosts.shared
     let ownHosts = registry.ownHosts(account: context.account)
+    if OwpengramServers.isServerWebPage(url) && (ownHosts.contains(host) || registry.owner(host: host, preferring: nil) != nil) {
+        // The server's own web page (terms, checkout, mini apps): the browser opens it.
+        return nil
+    }
     if ownHosts.contains(host) {
         if let rewritten = OwpengramServers.telegramMeUrl(fromServerUrl: url) {
             return .rewritten(rewritten)

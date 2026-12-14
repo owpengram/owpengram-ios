@@ -1732,7 +1732,10 @@ public func resolveUrlImpl(context: AccountContext, peerId: EnginePeer.Id?, url:
             // resolved on this server: it goes on to openExternalUrl, which opens it on a Telegram account.
             if let server = OwpengramServers.server(accountBasePath: context.account.basePath), let urlValue = URL(string: url), let scheme = urlValue.scheme?.lowercased(), scheme == "http" || scheme == "https", let host = urlValue.host?.lowercased() {
                 let ownHosts = OwpengramServers.linkHosts(server: server, meUrlPrefix: linksConfiguration.meUrlPrefix)
-                if ownHosts.contains(host) {
+                if ownHosts.contains(host) && OwpengramServers.isServerWebPage(urlValue) {
+                    // The server's own web page (terms, checkout, mini apps), not a username.
+                    return .single(.result(.externalUrl(url)))
+                } else if ownHosts.contains(host) {
                     if let rewritten = OwpengramServers.telegramMeUrl(fromServerUrl: urlValue) {
                         url = rewritten.absoluteString
                     }

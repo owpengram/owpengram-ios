@@ -281,6 +281,14 @@ public enum OwpengramServers {
         return host.contains(".") || host.contains(":") || host == "localhost"
     }
 
+    /// A page the server itself serves on its link host (terms, crypto checkout, built-in mini apps): not a
+    /// username or invite link, so it opens in the browser. None of these can be a username: they are shorter
+    /// than the minimum or reserved by the server, which routes them ahead of usernames.
+    public static func isServerWebPage(_ url: URL) -> Bool {
+        let first = url.path.lowercased().split(separator: "/", omittingEmptySubsequences: true).first.map(String.init) ?? ""
+        return first == "tos" || first == "pay" || first == "miniapps"
+    }
+
     /// `https://<host>/<rest>` → `https://t.me/<rest>`, so the stock t.me parser handles a self-hosted server's link.
     public static func telegramMeUrl(fromServerUrl url: URL) -> URL? {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {

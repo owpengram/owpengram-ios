@@ -223,13 +223,13 @@ enum SettingsRowBuilder {
                     let languageName = strings.primaryComponent.localizedName
                     cardRows.append(disclosure("language", icon: PresentationResourcesSettings.language, title: strings.Settings_AppLanguage, value: .text(languageName.isEmpty ? strings.Localization_LanguageName : languageName), destination: .language))
                 case .premium:
-                    cardRows.append(disclosure("premium", icon: PresentationResourcesSettings.premium, title: strings.Settings_Premium, destination: .premium))
+                    cardRows.append(disclosure("premium", icon: PresentationResourcesSettings.premium, title: context.owpengramBranded(strings.Settings_Premium), destination: .premium))
                 case let .stars(showsBalance):
                     var value: ProfileDisclosureRowContent.Value = .none
                     if showsBalance, let starsState = data.starsState {
                         value = .attributed(balanceText(formatStarsAmountText(starsState.balance, dateTimeFormat: dateTimeFormat), fontSize: c.fontSize, color: c.colors.label, dateTimeFormat: dateTimeFormat))
                     }
-                    cardRows.append(disclosure("stars", icon: PresentationResourcesSettings.stars, title: strings.Settings_Stars, value: value, destination: .stars))
+                    cardRows.append(disclosure("stars", icon: PresentationResourcesSettings.stars, title: context.owpengramBranded(strings.Settings_Stars), value: value, destination: .stars))
                 case .ton:
                     var value: ProfileDisclosureRowContent.Value = .none
                     if let tonState = data.tonState {

@@ -359,10 +359,10 @@ private final class GiftSetupScreenComponent: Component {
                         let controller = textAlertController(
                             context: component.context,
                             title: environment.strings.Gift_Send_Premium_Confirmation_Title,
-                            text: environment.strings.Gift_Send_Premium_Confirmation_Text(
+                            text: component.context.owpengramBranded(environment.strings.Gift_Send_Premium_Confirmation_Text(
                                 peer.compactDisplayTitle,
                                 environment.strings.Gift_Send_Premium_Confirmation_Text_Stars(Int32(clamping: starsPrice))
-                            ).string,
+                            ).string),
                             actions: [
                                 TextAlertAction(type: .genericAction, title: environment.strings.Common_Cancel, action: {}),
                                 TextAlertAction(type: .defaultAction, title: environment.strings.Gift_Send_Premium_Confirmation_Confirm, action: { [weak self] in

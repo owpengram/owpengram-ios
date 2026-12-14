@@ -564,7 +564,7 @@ final class StarsTransactionsScreenComponent: Component {
                 titleString = environment.strings.Stars_Ton_Title
                 descriptionString = environment.strings.Stars_Ton_Description
             } else {
-                titleString = environment.strings.Stars_Intro_Title
+                titleString = component.context.owpengramBranded(environment.strings.Stars_Intro_Title)
                 descriptionString = environment.strings.Stars_Intro_Description
             }
                        

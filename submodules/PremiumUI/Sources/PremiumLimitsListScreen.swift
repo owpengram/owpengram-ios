@@ -500,7 +500,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .dataRain
                             )),
                             title: strings.Premium_UploadSize,
-                            text: strings.Premium_UploadSizeInfo,
+                            text: context.owpengramBranded(strings.Premium_UploadSizeInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -519,7 +519,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .fasterStars
                             )),
                             title: strings.Premium_FasterSpeed,
-                            text: strings.Premium_FasterSpeedInfo,
+                            text: context.owpengramBranded(strings.Premium_FasterSpeedInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -538,7 +538,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_VoiceToText,
-                            text: strings.Premium_VoiceToTextInfo,
+                            text: context.owpengramBranded(strings.Premium_VoiceToTextInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -557,7 +557,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_NoAds,
-                            text: isStandalone ? strings.Premium_NoAdsStandaloneInfo : strings.Premium_NoAdsInfo,
+                            text: context.owpengramBranded(isStandalone ? strings.Premium_NoAdsStandaloneInfo : strings.Premium_NoAdsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -576,7 +576,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_InfiniteReactions,
-                            text: strings.Premium_InfiniteReactionsInfo,
+                            text: context.owpengramBranded(strings.Premium_InfiniteReactionsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -598,7 +598,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 )
                             ),
                             title: strings.Premium_Stickers,
-                            text: strings.Premium_StickersInfo,
+                            text: context.owpengramBranded(strings.Premium_StickersInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -617,7 +617,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_EmojiStatus,
-                            text: strings.Premium_EmojiStatusInfo,
+                            text: context.owpengramBranded(strings.Premium_EmojiStatusInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -636,7 +636,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_ChatManagement,
-                            text: strings.Premium_ChatManagementInfo,
+                            text: context.owpengramBranded(strings.Premium_ChatManagementInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -655,7 +655,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_Badge,
-                            text: strings.Premium_BadgeInfo,
+                            text: context.owpengramBranded(strings.Premium_BadgeInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -674,7 +674,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_Avatar,
-                            text: strings.Premium_AvatarInfo,
+                            text: context.owpengramBranded(strings.Premium_AvatarInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -691,7 +691,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 appIcons: appIcons
                             )),
                             title: isStandalone ? strings.Premium_AppIconStandalone : strings.Premium_AppIcon,
-                            text: isStandalone ? strings.Premium_AppIconStandaloneInfo :strings.Premium_AppIconInfo,
+                            text: context.owpengramBranded(isStandalone ? strings.Premium_AppIconStandaloneInfo :strings.Premium_AppIconInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -710,7 +710,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .emoji
                             )),
                             title: strings.Premium_AnimatedEmoji,
-                            text: isStandalone ? strings.Premium_AnimatedEmojiStandaloneInfo : strings.Premium_AnimatedEmojiInfo,
+                            text: context.owpengramBranded(isStandalone ? strings.Premium_AnimatedEmojiStandaloneInfo : strings.Premium_AnimatedEmojiInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -730,7 +730,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .hello
                             )),
                             title: strings.Premium_Translation,
-                            text: isStandalone ? strings.Premium_TranslationStandaloneInfo : strings.Premium_TranslationInfo,
+                            text: context.owpengramBranded(isStandalone ? strings.Premium_TranslationStandaloneInfo : strings.Premium_TranslationInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -749,7 +749,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_Colors,
-                            text: strings.Premium_ColorsInfo,
+                            text: context.owpengramBranded(strings.Premium_ColorsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -769,7 +769,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_Wallpapers,
-                            text: strings.Premium_WallpapersInfo,
+                            text: context.owpengramBranded(strings.Premium_WallpapersInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -789,7 +789,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .tag
                             )),
                             title: strings.Premium_MessageTags,
-                            text: strings.Premium_MessageTagsInfo,
+                            text: context.owpengramBranded(strings.Premium_MessageTagsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -809,7 +809,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_LastSeen,
-                            text: strings.Premium_LastSeenInfo,
+                            text: context.owpengramBranded(strings.Premium_LastSeenInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -829,7 +829,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_MessagePrivacy,
-                            text: strings.Premium_MessagePrivacyInfo,
+                            text: context.owpengramBranded(strings.Premium_MessagePrivacyInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -849,7 +849,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .swirlStars
                             )),
                             title: strings.Premium_MessageEffects,
-                            text: strings.Premium_MessageEffectsInfo,
+                            text: context.owpengramBranded(strings.Premium_MessageEffectsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -870,7 +870,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .todo
                             )),
                             title: strings.Premium_Todo,
-                            text: strings.Premium_TodoInfo,
+                            text: context.owpengramBranded(strings.Premium_TodoInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -891,7 +891,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_CopyProtection,
-                            text: strings.Premium_CopyProtectionInfo,
+                            text: context.owpengramBranded(strings.Premium_CopyProtectionInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -912,7 +912,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_AiTools,
-                            text: strings.Premium_AiToolsInfo,
+                            text: context.owpengramBranded(strings.Premium_AiToolsInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )
@@ -933,7 +933,7 @@ private struct PremiumLimitsContentComponent: Component {
                                 decoration: .badgeStars
                             )),
                             title: strings.Premium_RichText,
-                            text: strings.Premium_RichTextInfo,
+                            text: context.owpengramBranded(strings.Premium_RichTextInfo),
                             textColor: textColor,
                             mediaSize: mediaSize
                         )

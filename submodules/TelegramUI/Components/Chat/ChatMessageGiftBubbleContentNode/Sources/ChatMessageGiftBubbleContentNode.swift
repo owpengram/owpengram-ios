@@ -1131,7 +1131,7 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                     topBackgroundMaskImage = nil
                 }
                 
-                let titleAttributedString = NSMutableAttributedString(attributedString: NSAttributedString(string: title, font: Font.semibold(15.0), textColor: primaryTextColor, paragraphAlignment: .center))
+                let titleAttributedString = NSMutableAttributedString(attributedString: NSAttributedString(string: item.context.owpengramBranded(title), font: Font.semibold(15.0), textColor: primaryTextColor, paragraphAlignment: .center))
                 var updatedCachedTonImage: (UIImage, UIColor)? = cachedTonImage
                 if let range = titleAttributedString.string.range(of: "$") {
                     if updatedCachedTonImage == nil || updatedCachedTonImage?.1 != primaryTextColor {
@@ -1164,7 +1164,7 @@ public class ChatMessageGiftBubbleContentNode: ChatMessageBubbleContentNode {
                 if !entities.isEmpty {
                     attributedText = stringWithAppliedEntities(text, entities: entities, baseColor: primaryTextColor, linkColor: primaryTextColor, baseFont: Font.regular(13.0), linkFont: Font.regular(13.0), boldFont: Font.semibold(13.0), italicFont: Font.italic(13.0), boldItalicFont: Font.semiboldItalic(13.0), fixedFont: Font.monospace(13.0), blockQuoteFont: Font.regular(13.0), message: nil)
                 } else {
-                    attributedText = parseMarkdownIntoAttributedString(text, attributes: MarkdownAttributes(
+                    attributedText = parseMarkdownIntoAttributedString(item.context.owpengramBranded(text), attributes: MarkdownAttributes(
                         body: MarkdownAttributeSet(font: Font.regular(13.0), textColor: subtitleColor),
                         bold: MarkdownAttributeSet(font: Font.semibold(13.0), textColor: subtitleColor),
                         link: MarkdownAttributeSet(font: Font.regular(13.0), textColor: subtitleColor),

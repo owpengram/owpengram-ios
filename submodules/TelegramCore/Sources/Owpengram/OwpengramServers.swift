@@ -179,6 +179,7 @@ public enum OwpengramServers {
         if let data = try? JSONEncoder().encode(server) {
             let _ = try? data.write(to: URL(fileURLWithPath: path), options: [.atomic])
         }
+        invalidateProductBrandCache()
     }
 
     /// Whether the user already picked a server (Telegram included) for this account folder.
@@ -189,11 +190,68 @@ public enum OwpengramServers {
     /// Forgets the picked server, so the login flow asks again (Back from the first account's phone entry).
     public static func clearBinding(accountBasePath basePath: String) {
         let _ = try? FileManager.default.removeItem(atPath: basePath + "/" + accountServerFileName)
+        invalidateProductBrandCache()
     }
 
     /// "" for Telegram, else the lower-cased server host.
     public static func scopeKey(accountBasePath basePath: String) -> String {
         return server(accountBasePath: basePath)?.scopeKey ?? ""
+    }
+
+    // MARK: - Paid product names
+
+    // "Telegram Premium" / "Telegram Stars" are Telegram's products. On any other server the UI names them after
+    // that server ("OwpenGram Premium", "OwpenGram Stars"); Telegram accounts keep the stock strings.
+    // Screens ask on every layout pass, so the name is cached per account folder; binding changes drop the cache.
+
+    private static let productBrandLock = NSLock()
+    private static var productBrandCache: [String: String] = [:]
+
+    private static func invalidateProductBrandCache() {
+        productBrandLock.lock()
+        productBrandCache.removeAll()
+        productBrandLock.unlock()
+    }
+
+    /// The name the paid products carry on this account's server: nil on Telegram, else the server's
+    /// display name (its host when it has none).
+    public static func productBrandName(accountBasePath basePath: String) -> String? {
+        productBrandLock.lock()
+        let cached = productBrandCache[basePath]
+        productBrandLock.unlock()
+        let value: String
+        if let cached {
+            value = cached
+        } else {
+            if let server = server(accountBasePath: basePath) {
+                let name = server.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                value = name.isEmpty ? server.host : name
+            } else {
+                value = ""
+            }
+            productBrandLock.lock()
+            productBrandCache[basePath] = value
+            productBrandLock.unlock()
+        }
+        return value.isEmpty ? nil : value
+    }
+
+    /// `text` with "Telegram Premium" / "Telegram Stars" renamed after the account's server; unchanged on Telegram.
+    public static func brandProductNames(_ text: String, accountBasePath basePath: String) -> String {
+        guard let brand = productBrandName(accountBasePath: basePath) else {
+            return text
+        }
+        return brandProductNames(text, brand: brand)
+    }
+
+    /// `text` with "Telegram Premium" / "Telegram Stars" renamed after `brand`.
+    public static func brandProductNames(_ text: String, brand: String) -> String {
+        if !text.contains("Telegram") {
+            return text
+        }
+        return text
+            .replacingOccurrences(of: "Telegram Premium", with: "\(brand) Premium")
+            .replacingOccurrences(of: "Telegram Stars", with: "\(brand) Stars")
     }
 
     // MARK: - Links

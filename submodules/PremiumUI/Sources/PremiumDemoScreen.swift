@@ -768,7 +768,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .dataRain
                                 )),
                                 title: strings.Premium_UploadSize,
-                                text: strings.Premium_UploadSizeInfo,
+                                text: component.context.owpengramBranded(strings.Premium_UploadSizeInfo),
                                 textColor: textColor
                             )
                         )
@@ -786,7 +786,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .fasterStars
                                 )),
                                 title: strings.Premium_FasterSpeed,
-                                text: isStandalone ? strings.Premium_FasterSpeedStandaloneInfo : strings.Premium_FasterSpeedInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_FasterSpeedStandaloneInfo : strings.Premium_FasterSpeedInfo),
                                 textColor: textColor
                             )
                         )
@@ -804,7 +804,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_VoiceToText,
-                                text: isStandalone ? strings.Premium_VoiceToTextStandaloneInfo : strings.Premium_VoiceToTextInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_VoiceToTextStandaloneInfo : strings.Premium_VoiceToTextInfo),
                                 textColor: textColor
                             )
                         )
@@ -822,7 +822,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_NoAds,
-                                text: isStandalone ? strings.Premium_NoAdsStandaloneInfo : strings.Premium_NoAdsInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_NoAdsStandaloneInfo : strings.Premium_NoAdsInfo),
                                 textColor: textColor
                             )
                         )
@@ -840,7 +840,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_InfiniteReactions,
-                                text: strings.Premium_InfiniteReactionsInfo,
+                                text: component.context.owpengramBranded(strings.Premium_InfiniteReactionsInfo),
                                 textColor: textColor
                             )
                         )
@@ -859,7 +859,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     )
                                 ),
                                 title: strings.Premium_Stickers,
-                                text: strings.Premium_StickersInfo,
+                                text: component.context.owpengramBranded(strings.Premium_StickersInfo),
                                 textColor: textColor
                             )
                         )
@@ -877,7 +877,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_EmojiStatus,
-                                text: strings.Premium_EmojiStatusInfo,
+                                text: component.context.owpengramBranded(strings.Premium_EmojiStatusInfo),
                                 textColor: textColor
                             )
                         )
@@ -895,7 +895,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_ChatManagement,
-                                text: isStandalone ? strings.Premium_ChatManagementStandaloneInfo : strings.Premium_ChatManagementInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_ChatManagementStandaloneInfo : strings.Premium_ChatManagementInfo),
                                 textColor: textColor
                             )
                         )
@@ -913,7 +913,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_Badge,
-                                text: strings.Premium_BadgeInfo,
+                                text: component.context.owpengramBranded(strings.Premium_BadgeInfo),
                                 textColor: textColor
                             )
                         )
@@ -931,7 +931,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_Avatar,
-                                text: strings.Premium_AvatarInfo,
+                                text: component.context.owpengramBranded(strings.Premium_AvatarInfo),
                                 textColor: textColor
                             )
                         )
@@ -947,7 +947,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     appIcons: appIcons
                                 )),
                                 title: isStandalone ? strings.Premium_AppIconStandalone : strings.Premium_AppIcon,
-                                text: isStandalone ? strings.Premium_AppIconStandaloneInfo :strings.Premium_AppIconInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_AppIconStandaloneInfo :strings.Premium_AppIconInfo),
                                 textColor: textColor
                             )
                         )
@@ -965,7 +965,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .emoji
                                 )),
                                 title: strings.Premium_AnimatedEmoji,
-                                text: isStandalone ? strings.Premium_AnimatedEmojiStandaloneInfo : strings.Premium_AnimatedEmojiInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_AnimatedEmojiStandaloneInfo : strings.Premium_AnimatedEmojiInfo),
                                 textColor: textColor
                             )
                         )
@@ -984,7 +984,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .hello
                                 )),
                                 title: strings.Premium_Translation,
-                                text: isStandalone ? strings.Premium_TranslationStandaloneInfo : strings.Premium_TranslationInfo,
+                                text: component.context.owpengramBranded(isStandalone ? strings.Premium_TranslationStandaloneInfo : strings.Premium_TranslationInfo),
                                 textColor: textColor
                             )
                         )
@@ -1002,7 +1002,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_Colors,
-                                text: strings.Premium_ColorsInfo,
+                                text: component.context.owpengramBranded(strings.Premium_ColorsInfo),
                                 textColor: textColor
                             )
                         )
@@ -1021,7 +1021,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_Wallpapers,
-                                text: strings.Premium_WallpapersInfo,
+                                text: component.context.owpengramBranded(strings.Premium_WallpapersInfo),
                                 textColor: textColor
                             )
                         )
@@ -1040,7 +1040,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .tag
                                 )),
                                 title: strings.Premium_MessageTags,
-                                text: strings.Premium_MessageTagsInfo,
+                                text: component.context.owpengramBranded(strings.Premium_MessageTagsInfo),
                                 textColor: textColor
                             )
                         )
@@ -1059,7 +1059,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_LastSeen,
-                                text: strings.Premium_LastSeenInfo,
+                                text: component.context.owpengramBranded(strings.Premium_LastSeenInfo),
                                 textColor: textColor
                             )
                         )
@@ -1078,7 +1078,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_MessagePrivacy,
-                                text: strings.Premium_MessagePrivacyInfo,
+                                text: component.context.owpengramBranded(strings.Premium_MessagePrivacyInfo),
                                 textColor: textColor
                             )
                         )
@@ -1098,7 +1098,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .tag
                                 )),
                                 title: strings.Premium_FolderTags,
-                                text: strings.Premium_FolderTagsStandaloneInfo,
+                                text: component.context.owpengramBranded(strings.Premium_FolderTagsStandaloneInfo),
                                 textColor: textColor
                             )
                         )
@@ -1118,7 +1118,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .swirlStars
                                 )),
                                 title: strings.Premium_MessageEffects,
-                                text: strings.Premium_MessageEffectsInfo,
+                                text: component.context.owpengramBranded(strings.Premium_MessageEffectsInfo),
                                 textColor: textColor
                             )
                         )
@@ -1138,7 +1138,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .todo
                                 )),
                                 title: strings.Premium_Todo,
-                                text: strings.Premium_TodoInfo,
+                                text: component.context.owpengramBranded(strings.Premium_TodoInfo),
                                 textColor: textColor
                             )
                         )
@@ -1158,7 +1158,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_CopyProtection,
-                                text: strings.Premium_CopyProtectionInfo,
+                                text: component.context.owpengramBranded(strings.Premium_CopyProtectionInfo),
                                 textColor: textColor
                             )
                         )
@@ -1178,7 +1178,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_AiTools,
-                                text: strings.Premium_AiToolsInfo,
+                                text: component.context.owpengramBranded(strings.Premium_AiToolsInfo),
                                 textColor: textColor
                             )
                         )
@@ -1198,7 +1198,7 @@ private final class DemoSheetContent: CombinedComponent {
                                     decoration: .badgeStars
                                 )),
                                 title: strings.Premium_RichText,
-                                text: strings.Premium_RichTextInfo,
+                                text: component.context.owpengramBranded(strings.Premium_RichTextInfo),
                                 textColor: textColor
                             )
                         )
@@ -1320,7 +1320,7 @@ private final class DemoSheetContent: CombinedComponent {
             )
             let measureText = measureText.update(
                 component: MultilineTextComponent(
-                    text: .markdown(text: text, attributes: markdownAttributes),
+                    text: .markdown(text: component.context.owpengramBranded(text), attributes: markdownAttributes),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0,
                     lineSpacing: 0.0
@@ -1408,7 +1408,7 @@ private final class DemoSheetContent: CombinedComponent {
             ]
             var buttonTitle: [AnyComponentWithIdentity<Empty>] = []
             buttonTitle.append(AnyComponentWithIdentity(id: 0, component: AnyComponent(ButtonTextContentComponent(
-                text: buttonText,
+                text: component.context.owpengramBranded(buttonText),
                 badge: 0,
                 textColor: .white,
                 badgeBackground: .white,

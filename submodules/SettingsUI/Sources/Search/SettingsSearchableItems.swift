@@ -546,13 +546,16 @@ private func devicesSearchableItems(context: AccountContext, activeSessionsConte
 private func premiumSearchableItems(context: AccountContext) -> [SettingsSearchableItem] {
     let icon: SettingsSearchableItemIcon = .premium
     let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
+    // OwpenGram: "Telegram Premium" is named after a self-hosted account's server.
+    let premiumTitle = context.owpengramBranded(strings.Settings_Premium)
+    let starsTitle = context.owpengramBranded(strings.Settings_Stars)
     
     var items: [SettingsSearchableItem] = []
         
     items.append(
         SettingsSearchableItem(
             id: "premium",
-            title: strings.Settings_Premium,
+            title: premiumTitle,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium),
             icon: icon,
             breadcrumbs: [],
@@ -604,7 +607,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_UploadSize,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_UploadSize),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.moreUpload, present)
             }
@@ -617,7 +620,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_FasterSpeed,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_FasterSpeed),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.fasterDownload, present)
             }
@@ -630,7 +633,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_VoiceToText,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_VoiceToText),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.voiceToText, present)
             }
@@ -643,7 +646,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_NoAds,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_NoAds),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.noAds, present)
             }
@@ -656,7 +659,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_EmojiStatus,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_EmojiStatus),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.emojiStatus, present)
             }
@@ -669,7 +672,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_Reactions,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_Reactions),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.uniqueReactions, present)
             }
@@ -682,7 +685,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_Stickers,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_Stickers),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.premiumStickers, present)
             }
@@ -695,7 +698,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_AnimatedEmoji,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_AnimatedEmoji),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.animatedEmoji, present)
             }
@@ -708,7 +711,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_ChatManagement,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_ChatManagement),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.advancedChatManagement, present)
             }
@@ -721,7 +724,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_Badge,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_Badge),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.profileBadge, present)
             }
@@ -734,7 +737,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_Avatar,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_Avatar),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.animatedUserpics, present)
             }
@@ -747,7 +750,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
             title: strings.Premium_AppIcon,
             alternate: synonyms(strings.SettingsSearch_Synonyms_Premium_AppIcon),
             icon: icon,
-            breadcrumbs: [strings.Settings_Premium],
+            breadcrumbs: [premiumTitle],
             present: { context, _, present in
                 presentDemo(.appIcons, present)
             }
@@ -782,7 +785,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
     items.append(
         SettingsSearchableItem(
             id: "stars",
-            title: strings.Settings_Stars,
+            title: starsTitle,
             alternate: [],
             icon: .stars,
             breadcrumbs: [],
@@ -906,7 +909,7 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
                 title: strings.Monetization_EarnStarsInfo_Title,
                 alternate: [],
                 icon: .stars,
-                breadcrumbs: [strings.Settings_Stars],
+                breadcrumbs: [starsTitle],
                 present: { context, navigationController, present in
                     let _ = (context.sharedContext.makeAffiliateProgramSetupScreenInitialData(context: context, peerId: context.account.peerId, mode: .connectedPrograms)
                     |> deliverOnMainQueue).startStandalone(next: { initialData in

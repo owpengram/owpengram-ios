@@ -1651,7 +1651,7 @@ public final class EmojiPagerContentComponent: Component {
                 case let .icon(icon):
                     switch icon {
                     case .premiumStar:
-                        label = strings.Premium_Title
+                        label = component.context.owpengramBranded(strings.Premium_Title)
                     case let .topic(title, _):
                         label = title
                     case .add:

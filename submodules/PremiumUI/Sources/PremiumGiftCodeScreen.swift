@@ -292,7 +292,7 @@ private final class PremiumGiftCodeSheetContent: CombinedComponent {
             })
             let description = description.update(
                 component: BalancedTextComponent(
-                    text: .markdown(text: descriptionText, attributes: markdownAttributes),
+                    text: .markdown(text: accountContext.owpengramBranded(descriptionText), attributes: markdownAttributes),
                     horizontalAlignment: .center,
                     maximumNumberOfLines: 0,
                     lineSpacing: 0.2

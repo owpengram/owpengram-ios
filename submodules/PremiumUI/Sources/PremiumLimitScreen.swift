@@ -1400,7 +1400,7 @@ private final class LimitSheetContent: CombinedComponent {
                                     id: "text",
                                     component: AnyComponent(
                                         BalancedTextComponent(
-                                            text: .markdown(text: string, attributes: markdownAttributes),
+                                            text: .markdown(text: component.context.owpengramBranded(string), attributes: markdownAttributes),
                                             horizontalAlignment: .center,
                                             maximumNumberOfLines: 0,
                                             lineSpacing: 0.1
@@ -1416,7 +1416,7 @@ private final class LimitSheetContent: CombinedComponent {
                 } else {
                     textChild = text.update(
                         component: BalancedTextComponent(
-                            text: .markdown(text: string, attributes: markdownAttributes),
+                            text: .markdown(text: component.context.owpengramBranded(string), attributes: markdownAttributes),
                             horizontalAlignment: .center,
                             maximumNumberOfLines: 0,
                             lineSpacing: 0.1

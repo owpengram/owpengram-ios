@@ -1955,7 +1955,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
             let text = textComponent.update(
                 component: MultilineTextComponent(
                     text: .markdown(
-                        text: textString,
+                        text: context.component.screenContext.owpengramBranded(textString),
                         attributes: markdownAttributes
                     ),
                     horizontalAlignment: .center,
@@ -2188,7 +2188,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                             AnyComponentWithIdentity(id: AnyHashable(0), component: titleCombinedComponent),
                             AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
                                 text: .plain(NSAttributedString(
-                                    string: perk.subtitle(strings: strings),
+                                    string: context.component.screenContext.owpengramBranded(perk.subtitle(strings: strings)),
                                     font: Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0)),
                                     textColor: environment.theme.list.itemSecondaryTextColor
                                 )),
@@ -2380,7 +2380,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                             AnyComponentWithIdentity(id: AnyHashable(0), component: titleCombinedComponent),
                             AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
                                 text: .plain(NSAttributedString(
-                                    string: perk.subtitle(strings: strings),
+                                    string: context.component.screenContext.owpengramBranded(perk.subtitle(strings: strings)),
                                     font: Font.regular(floor(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0)),
                                     textColor: environment.theme.list.itemSecondaryTextColor
                                 )),
@@ -2866,7 +2866,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                     let infoText = infoText.update(
                         component: MultilineTextComponent(
                             text: .markdown(
-                                text: strings.Premium_AboutText,
+                                text: context.component.screenContext.owpengramBranded(strings.Premium_AboutText),
                                 attributes: markdownAttributes
                             ),
                             horizontalAlignment: .natural,
@@ -3291,7 +3291,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     
                     if case let .waitForExpiration(date) = error {
                         let dateText = stringForMediumDate(timestamp: date, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat)
-                        self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Title, text: presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Text(dateText).string, timeout: nil, customUndoText: nil), elevatedLayout: true, position: .bottom, action: { _ in return true }))
+                        self.present(UndoOverlayController(presentationData: presentationData, content: .info(title: context.owpengramBranded(presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Title), text: presentationData.strings.Premium_Gift_ApplyLink_AlreadyHasPremium_Text(dateText).string, timeout: nil, customUndoText: nil), elevatedLayout: true, position: .bottom, action: { _ in return true }))
                     }
                 }, completed: { [weak self] in
                     guard let self else {
@@ -3587,7 +3587,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
             
             let title = title.update(
                 component: MultilineTextComponent(
-                    text: .plain(NSAttributedString(string: titleString, font: Font.bold(28.0), textColor: environment.theme.rootController.navigationBar.primaryTextColor)),
+                    text: .plain(NSAttributedString(string: context.component.screenContext.owpengramBranded(titleString), font: Font.bold(28.0), textColor: environment.theme.rootController.navigationBar.primaryTextColor)),
                     horizontalAlignment: .center,
                     truncationType: .end,
                     maximumNumberOfLines: 1
@@ -3677,7 +3677,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 return nil
             })
             
-            let secondaryAttributedText = NSMutableAttributedString(attributedString: parseMarkdownIntoAttributedString(secondaryTitleText, attributes: markdownAttributes))
+            let secondaryAttributedText = NSMutableAttributedString(attributedString: parseMarkdownIntoAttributedString(context.component.screenContext.owpengramBranded(secondaryTitleText), attributes: markdownAttributes))
             if let emojiFile = state.emojiFile {
                 let range = (secondaryAttributedText.string as NSString).range(of: "#")
                 if range.location != NSNotFound {
@@ -3944,7 +3944,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                             color: .white
                         ))),
                         AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(Text(
-                            text: buttonSubtitle,
+                            text: context.component.screenContext.owpengramBranded(buttonSubtitle),
                             font: Font.medium(11.0),
                             color: UIColor.white.withAlphaComponent(0.7)
                         )))
@@ -4060,6 +4060,16 @@ public final class PremiumIntroScreen: ViewControllerComponentContainer {
                 return context.inAppPurchaseManager
             case let .sharedContext(_, _, inAppPurchaseManager):
                 return inAppPurchaseManager
+            }
+        }
+        
+        /// OwpenGram: `text` with "Telegram Premium" / "Telegram Stars" named after a self-hosted account's server.
+        func owpengramBranded(_ text: String) -> String {
+            switch self {
+            case let .accountContext(context):
+                return context.owpengramBranded(text)
+            case let .sharedContext(_, engine, _):
+                return OwpengramServers.brandProductNames(text, accountBasePath: engine.account.basePath)
             }
         }
         

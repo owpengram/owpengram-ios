@@ -1,6 +1,7 @@
 import Foundation
 import SwiftSignalKit
 import TelegramCore
+import TelegramPresentationData
 
 // OwpenGram: on an email-signup server (app config email_signup_enabled) an account's phone is a
 // random display number made for it (prefix email_signup_phone_prefixes, "888" by default). The
@@ -21,7 +22,8 @@ public func owpengramIsEmailSignupStandInPhone(context: AccountContext, phone: S
         return false
     }
     let prefixes = (data["email_signup_phone_prefixes"] as? [String]) ?? ["888"]
-    return prefixes.contains(where: { !$0.isEmpty && phone.hasPrefix($0) })
+    let digits = phone.filter { $0.isASCII && $0.isNumber }
+    return prefixes.contains(where: { !$0.isEmpty && digits.hasPrefix($0) })
 }
 
 /// Whether the own account is an email identity: it has a login email and its number (when known)
@@ -34,4 +36,16 @@ public func owpengramOwnEmailIdentity(context: AccountContext, phone: String?) -
         return true
     }
     return owpengramIsEmailSignupStandInPhone(context: context, phone: phone)
+}
+
+/// A user's title where stock falls back to the number (a non-contact's chat title, a nameless user): on an
+/// email-signup server never the stand-in, but `title` (the name), else @username, else "Unknown user".
+public func owpengramTitleWithoutStandInPhone(context: AccountContext, user: TelegramUser, title: String, strings: PresentationStrings) -> String {
+    guard title.isEmpty, let phone = user.phone, owpengramIsEmailSignupStandInPhone(context: context, phone: phone) else {
+        return title
+    }
+    if let username = user.addressName, !username.isEmpty {
+        return "@\(username)"
+    }
+    return strings.Notification_StarsGift_UnknownUser
 }

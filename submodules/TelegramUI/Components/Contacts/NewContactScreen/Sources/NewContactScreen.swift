@@ -275,7 +275,8 @@ final class NewContactScreenComponent: Component {
                     self.resolvedPeer = .peer(peer: peer, isContact: false)
                 }
                 
-                if component.initialData.shareViaException {
+                // OwpenGram: an email identity's number is only a stand-in, there is nothing to share.
+                if component.initialData.shareViaException && !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
                     self.addToPrivacyExceptions = true
                 }
                 
@@ -439,7 +440,9 @@ final class NewContactScreenComponent: Component {
             var phoneFooterComponent: AnyComponent<Empty>?
             
             if let peer = component.initialData.peer {
-                if let phone = component.initialData.phoneNumber {
+                // OwpenGram: an email-signup server's stand-in number is not shown (as a hidden one, with nothing to
+                // be shared later).
+                if let phone = component.initialData.phoneNumber, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phone) {
                     phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
                         ListActionItemComponent(
                             theme: theme,
@@ -467,10 +470,12 @@ final class NewContactScreenComponent: Component {
                             action: nil
                         )))
                     )
-                    phoneFooterComponent = AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(string: strings.AddContact_ContactWillBeSharedAfterMutual(peer.compactDisplayTitle).string, font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
-                        maximumNumberOfLines: 0
-                    ))
+                    if !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
+                        phoneFooterComponent = AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(string: strings.AddContact_ContactWillBeSharedAfterMutual(peer.compactDisplayTitle).string, font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
+                            maximumNumberOfLines: 0
+                        ))
+                    }
                 }
             } else {
                 phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
@@ -665,7 +670,7 @@ final class NewContactScreenComponent: Component {
                 )))
             ]
             var optionsFooterComponent: AnyComponent<Empty>?
-            if let peer = component.initialData.peer, component.initialData.shareViaException {
+            if let peer = component.initialData.peer, component.initialData.shareViaException, !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
                 optionsSectionItems.append(
                     AnyComponentWithIdentity(id: "privacy", component: AnyComponent(ListActionItemComponent(
                         theme: theme,

@@ -1300,7 +1300,8 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                if case let .user(user) = peer, let phone = user.phone {
+                // OwpenGram: an email-signup server's stand-in number is never the title.
+                if case let .user(user) = peer, let phone = user.phone, !owpengramIsEmailSignupStandInPhone(context: self.context, phone: phone) {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"

@@ -127,8 +127,12 @@ final class ProfileMyProfileHandler: ProfileActionHandler {
         guard !environment.presentAccountFrozenInfoIfNeeded(), case let .user(user) = environment.data?.peer, let phoneNumber = user.phone else {
             return
         }
-        // OwpenGram: an email identity's number is only a stand-in, there is nothing to change.
+        // OwpenGram: an email identity's number is only a stand-in, there is nothing to change: the row copies the email.
         if owpengramOwnEmailIdentity(context: context, phone: phoneNumber) {
+            if let email = owpengramAccountEmail(context: context) {
+                UIPasteboard.general.string = email
+                environment.toast(.copy(text: environment.presentationData.strings.Conversation_EmailCopied))
+            }
             return
         }
         let introController = PrivacyIntroController(context: context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak environment] in

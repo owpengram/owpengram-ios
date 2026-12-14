@@ -256,7 +256,7 @@ final class ProfileScreenComponent: Component {
             let rowId = ProfileScreenComponent.rowId(row)
             switch row {
             case let .phone(phone, isAnonymous):
-                label = isAnonymous ? strings.UserInfo_AnonymousNumberLabel : strings.ContactInfo_PhoneLabelMobile
+                label = rowContext.phoneIsEmail ? strings.Passport_Email_Title : (isAnonymous ? strings.UserInfo_AnonymousNumberLabel : strings.ContactInfo_PhoneLabelMobile)
                 value = phone
             case let .username(main, additional):
                 // Today's username (`PeerInfoProfileItems.swift:199-230`, `textColor: .accent`): in the accent colour, as

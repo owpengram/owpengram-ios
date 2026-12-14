@@ -439,11 +439,16 @@ func openChatMessageImpl(_ params: OpenChatMessageParams) -> Bool {
                     
                     let _ = (paramsSignal
                     |> deliverOnMainQueue).startStandalone(next: { peer, isContact in
-                        let contactData: DeviceContactExtendedData
+                        var contactData: DeviceContactExtendedData
                         if let vCard = contact.vCardData, let vCardData = vCard.data(using: .utf8), let parsed = DeviceContactExtendedData(vcard: vCardData) {
                             contactData = parsed
                         } else {
                             contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName, lastName: contact.lastName, phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: contact.phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
+                        }
+                        // OwpenGram: an email-signup server's stand-in numbers are not shown.
+                        let shownPhoneNumbers = contactData.basicData.phoneNumbers.filter { !owpengramIsEmailSignupStandInPhone(context: params.context, phone: $0.value) }
+                        if shownPhoneNumbers.count != contactData.basicData.phoneNumbers.count {
+                            contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contactData.basicData.firstName, lastName: contactData.basicData.lastName, phoneNumbers: shownPhoneNumbers), middleName: contactData.middleName, prefix: contactData.prefix, suffix: contactData.suffix, organization: contactData.organization, jobTitle: contactData.jobTitle, department: contactData.department, emailAddresses: contactData.emailAddresses, urls: contactData.urls, addresses: contactData.addresses, birthdayDate: contactData.birthdayDate, socialProfiles: contactData.socialProfiles, instantMessagingProfiles: contactData.instantMessagingProfiles, note: contactData.note)
                         }
                         let controller = deviceContactInfoController(context: ShareControllerAppAccountContext(context: params.context), environment: ShareControllerAppEnvironment(sharedContext: params.context.sharedContext), updatedPresentationData: params.updatedPresentationData, subject: .vcard(peer, nil, contactData), completed: nil, cancelled: nil)
                         params.navigationController?.pushViewController(controller)

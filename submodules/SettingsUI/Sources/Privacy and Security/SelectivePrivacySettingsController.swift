@@ -1009,7 +1009,7 @@ private func selectivePrivacySettingsControllerEntries(presentationData: Present
             enableForText = presentationData.strings.Privacy_GroupsAndChannels_AlwaysAllow
         case .phoneNumber:
             settingTitle = presentationData.strings.PrivacyPhoneNumberSettings_WhoCanSeeMyPhoneNumber
-            if state.setting == .nobody {
+            if state.setting == .nobody || phoneNumber.isEmpty {
                 settingInfoText = nil
             } else {
                 settingInfoText = presentationData.strings.PrivacyPhoneNumberSettings_CustomPublicLink("+\(phoneNumber)").string
@@ -1099,7 +1099,11 @@ private func selectivePrivacySettingsControllerEntries(presentationData: Present
         entries.append(.phoneDiscoveryHeader(presentationData.theme, presentationData.strings.PrivacyPhoneNumberSettings_DiscoveryHeader))
         entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
         entries.append(.phoneDiscoveryMyContacts(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenContacts, state.phoneDiscoveryEnabled == false))
-        entries.append(.phoneDiscoveryInfo(presentationData.theme, state.phoneDiscoveryEnabled != false ? presentationData.strings.PrivacyPhoneNumberSettings_CustomPublicLink("+\(phoneNumber)").string : presentationData.strings.PrivacyPhoneNumberSettings_CustomDisabledHelp, phoneLink))
+        if state.phoneDiscoveryEnabled == false {
+            entries.append(.phoneDiscoveryInfo(presentationData.theme, presentationData.strings.PrivacyPhoneNumberSettings_CustomDisabledHelp, phoneLink))
+        } else if !phoneNumber.isEmpty {
+            entries.append(.phoneDiscoveryInfo(presentationData.theme, presentationData.strings.PrivacyPhoneNumberSettings_CustomPublicLink("+\(phoneNumber)").string, phoneLink))
+        }
     }
      
     if case .voiceMessages = kind, !isPremium {
@@ -1722,6 +1726,10 @@ public func selectivePrivacySettingsController(
         var phoneNumber = ""
         if case let .user(user) = peer {
             phoneNumber = user.phone ?? ""
+        }
+        // OwpenGram: an email-signup server's stand-in number gets no public t.me/+ link.
+        if owpengramIsEmailSignupStandInPhone(context: context, phone: phoneNumber) {
+            phoneNumber = ""
         }
         
         let title: String

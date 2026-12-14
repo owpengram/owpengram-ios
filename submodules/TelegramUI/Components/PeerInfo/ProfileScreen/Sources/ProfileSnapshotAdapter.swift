@@ -57,7 +57,16 @@ extension ProfileSnapshot {
             isSecretChat = true
         }
 
-        let title = peer.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder)
+        // OwpenGram: on an email-signup server the number is a random stand-in: a nameless user's title is never it,
+        // the own account's row holds its login email instead, other people's stand-ins are not shown.
+        let title = owpengramTitleWithoutStandInPhone(context: context, user: user, title: peer.displayTitle(strings: strings, displayOrder: presentationData.nameDisplayOrder), strings: strings)
+        let ownEmail = user.id == context.account.peerId ? owpengramAccountEmail(context: context) : nil
+        let displayPhone: String? = ownEmail ?? user.phone.flatMap { phone -> String? in
+            if phone.isEmpty || owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
+                return nil
+            }
+            return formatPhoneNumber(context: context, number: phone)
+        }
         var statusText = data.status?.text ?? ""
         // A member hidden in their community: today computes the prefix and drops it (`PeerInfoData`, the user
         // branch passes `status`), a bug not ported (spec §6.2).
@@ -174,7 +183,7 @@ extension ProfileSnapshot {
             isFake: user.isFake,
             isScam: user.isScam,
             isBlocked: cachedUserData?.isBlocked ?? false,
-            phone: user.phone.flatMap { $0.isEmpty ? nil : formatPhoneNumber(context: context, number: $0) },
+            phone: displayPhone,
             usernames: usernames,
             birthday: birthday,
             about: cachedUserData?.about,
@@ -206,7 +215,8 @@ extension ProfileSnapshot {
             rowContext: ProfileRowContext(
                 accountIsFromUS: accountIsFromUS,
                 birthdayGiftAllowed: cachedUserData?.disallowedGifts != TelegramDisallowedGifts.All,
-                canTranslateBio: cachedUserData?.about.flatMap { $0.isEmpty ? nil : canTranslateText($0) } ?? false
+                canTranslateBio: cachedUserData?.about.flatMap { $0.isEmpty ? nil : canTranslateText($0) } ?? false,
+                phoneIsEmail: ownEmail != nil
             )
         )
         self.hasCommunity = data.linkedCommunityData != nil

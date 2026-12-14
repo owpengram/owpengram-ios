@@ -186,13 +186,14 @@ public class ChatMessageContactBubbleContentNode: ChatMessageBubbleContentNode {
                         
                         let infoLineLimit = 5
                         var infoComponents: [String] = []
+                        // OwpenGram: an email-signup server's stand-in numbers are not shown.
                         if !contactData.basicData.phoneNumbers.isEmpty {
                             for phone in contactData.basicData.phoneNumbers {
-                                if infoComponents.count < infoLineLimit {
+                                if infoComponents.count < infoLineLimit && !owpengramIsEmailSignupStandInPhone(context: item.context, phone: phone.value) {
                                     infoComponents.append(formatPhoneNumber(context: item.context, number: phone.value))
                                 }
                             }
-                        } else {
+                        } else if !owpengramIsEmailSignupStandInPhone(context: item.context, phone: selectedContact.phoneNumber) {
                              infoComponents.append(formatPhoneNumber(context: item.context, number: selectedContact.phoneNumber))
                         }
                         if infoComponents.count < infoLineLimit {
@@ -208,6 +209,8 @@ public class ChatMessageContactBubbleContentNode: ChatMessageBubbleContentNode {
                             }
                         }
                         info = infoComponents.joined(separator: "\n")
+                    } else if owpengramIsEmailSignupStandInPhone(context: item.context, phone: selectedContact.phoneNumber) {
+                        info = ""
                     } else {
                         info = formatPhoneNumber(context: item.context, number: selectedContact.phoneNumber)
                     }

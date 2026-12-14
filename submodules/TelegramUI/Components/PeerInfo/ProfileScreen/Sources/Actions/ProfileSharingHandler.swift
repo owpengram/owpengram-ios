@@ -50,6 +50,11 @@ final class ProfileSharingHandler: ProfileActionHandler {
             self.openPhoneCall()
         case .copyPhone:
             self.copyPhone()
+        case .copyEmail:
+            if let email = owpengramAccountEmail(context: self.environment.context) {
+                UIPasteboard.general.string = email
+                self.copyToast(self.environment.presentationData.strings.Conversation_EmailCopied)
+            }
         case .shareTopicLink:
             // Today's `openUsername(linkText, true)`: the link shared (a username's collectible info when it has one).
             if let link = self.topicLink {

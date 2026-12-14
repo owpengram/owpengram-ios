@@ -88,6 +88,7 @@ public enum ProfileMenuItemKind: Equatable {
     case telegramVideoCall
     case phoneCall
     case copyPhone
+    case copyEmail
     case copyUsername
     case copyBirthday
     case copyBio

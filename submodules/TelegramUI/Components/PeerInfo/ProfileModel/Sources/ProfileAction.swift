@@ -95,6 +95,7 @@ public enum ProfileAction: Equatable {
     case openPhoneCollectible
     case phoneCall
     case copyPhone
+    case copyEmail
     case shareUsername
     case openAdditionalUsername(String)
     case copyUsername

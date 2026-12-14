@@ -162,7 +162,8 @@ func titlePanelForChatPresentationInterfaceState(_ chatPresentationInterfaceStat
                     displayActionsPanel = true
                 } else if peerStatusSettings.contains(.canReport) || peerStatusSettings.contains(.canBlock) || peerStatusSettings.contains(.autoArchived) {
                     displayActionsPanel = true
-                } else if peerStatusSettings.contains(.canShareContact) {
+                } else if peerStatusSettings.contains(.canShareContact) && !owpengramOwnEmailIdentity(context: context, phone: nil) {
+                    // OwpenGram: an email identity's number is only a stand-in, there is nothing to share.
                     displayActionsPanel = true
                 } else if peerStatusSettings.contains(.suggestAddMembers) {
                     displayActionsPanel = true

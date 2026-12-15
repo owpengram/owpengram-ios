@@ -583,7 +583,10 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
             apiEnvironment.disableUpdates = supplementary
             apiEnvironment = apiEnvironment.withUpdatedLangPackCode(languageCode ?? "en")
             
-            if let effectiveActiveServer = proxySettings?.effectiveActiveServer {
+            // OwpenGram: an account on a self-hosted server never goes through an MTProto proxy (see
+            // `OwpengramServers.proxy(_:selfHosted:)`); Telegram accounts get the shared proxy as stock.
+            let accountActiveServer = OwpengramServers.proxy(proxySettings?.effectiveActiveServer, selfHosted: owpengramServer != nil)
+            if let effectiveActiveServer = accountActiveServer {
                 apiEnvironment = apiEnvironment.withUpdatedSocksProxySettings(effectiveActiveServer.mtProxySettings)
             }
             
@@ -647,8 +650,10 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
 
             let baseTcpConnectionInterfaceFactory = context.makeTcpConnectionInterface
             let isAppExtension = Bundle.main.bundlePath.hasSuffix(".appex")
-            let initialActiveServer = proxySettings?.effectiveActiveServer
-            let initialWebProxyConfiguration = initialActiveServer?.webProxyConfiguration
+            let initialActiveServer = accountActiveServer
+            // The WEB proxy carrier is one for the whole app: it keeps the shared setting, so a self-hosted
+            // account's network never turns it off under a Telegram account. It just doesn't connect through it.
+            let initialWebProxyConfiguration = proxySettings?.effectiveActiveServer?.webProxyConfiguration
             WebProxyTransport.shared.apply(configuration: isAppExtension ? nil : initialWebProxyConfiguration)
             if initialActiveServer?.isWebProxy == true {
                 context.makeTcpConnectionInterface = { delegate, delegateQueue in
@@ -995,6 +1000,8 @@ public final class Network: NSObject {
     let requestGate = NetworkRequestGate()
     private let accountRecordRemovalDisposable = MetaDisposable()
     let basePath: String
+    /// OwpenGram: the account is on a self-hosted (non-Telegram) server, so MTProto proxies are not used.
+    public let isOnSelfHostedServer: Bool
     private let mainSessionDelegate: NetworkMainSessionDelegate
     public let telemetry: NetworkTelemetry?
     private let useRequestTimeoutTimers: Bool
@@ -1100,6 +1107,7 @@ public final class Network: NSObject {
         self._connectionStatus = _connectionStatus
         self.appDataDisposable = appDataDisposable
         self.basePath = basePath
+        self.isOnSelfHostedServer = OwpengramServers.server(accountBasePath: basePath) != nil
         self.useRequestTimeoutTimers = useRequestTimeoutTimers
         self.baseTcpConnectionInterfaceFactory = baseTcpConnectionInterfaceFactory
         self.isAppExtension = isAppExtension
@@ -1265,9 +1273,12 @@ public final class Network: NSObject {
         }))
     }
 
-    func updateProxySettings(_ activeServer: ProxyServerSettings?) {
-        let webConfiguration = activeServer?.webProxyConfiguration
+    func updateProxySettings(_ sharedActiveServer: ProxyServerSettings?) {
+        let webConfiguration = sharedActiveServer?.webProxyConfiguration
         WebProxyTransport.shared.apply(configuration: self.isAppExtension ? nil : webConfiguration)
+        // OwpenGram: the app-wide carrier above follows the shared setting; this network itself skips an
+        // MTProto proxy when its account is on a self-hosted server (`OwpengramServers.proxy(_:selfHosted:)`).
+        let activeServer = OwpengramServers.proxy(sharedActiveServer, selfHosted: self.isOnSelfHostedServer)
         self.webProxyActive.set(activeServer?.isWebProxy == true)
         if activeServer?.isWebProxy == true {
             self.context.makeTcpConnectionInterface = { delegate, delegateQueue in

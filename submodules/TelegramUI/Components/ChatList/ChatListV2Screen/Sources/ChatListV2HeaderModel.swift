@@ -77,10 +77,13 @@ final class ChatListV2HeaderModel {
         self.location = location
         self.screen = screen
 
+        // OwpenGram: an account on a self-hosted server connects directly while an MTProto proxy is active.
+        let isOnSelfHostedServer = context.account.network.isOnSelfHostedServer
         let hasProxy = context.sharedContext.accountManager.sharedData(keys: [SharedDataKeys.proxySettings])
         |> map { sharedData -> (Bool, Bool) in
             if let settings = sharedData.entries[SharedDataKeys.proxySettings]?.get(ProxySettings.self) {
-                return (!settings.servers.isEmpty, settings.enabled)
+                let skipsActiveProxy = isOnSelfHostedServer && settings.activeServer?.reachesOnlyTelegram == true
+                return (!settings.servers.isEmpty, settings.enabled && !skipsActiveProxy)
             } else {
                 return (false, false)
             }

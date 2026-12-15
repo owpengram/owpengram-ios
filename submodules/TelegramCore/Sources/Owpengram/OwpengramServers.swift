@@ -507,3 +507,34 @@ public enum OwpengramServers {
         task.resume()
     }
 }
+
+// MARK: - Proxies
+
+extension ProxyServerSettings {
+    /// OwpenGram: whether this proxy can only reach Telegram. An MTProto proxy (MTProxy secret, or a WEB proxy carrying
+    /// one) is told a dc_id, not an address, and relays to Telegram's own DC with that id, so an account on another
+    /// server would hand its auth key to Telegram and never connect. SOCKS5 relays to whatever address it is given.
+    public var reachesOnlyTelegram: Bool {
+        switch self.connection {
+        case .socks5:
+            return false
+        case .mtp, .web:
+            return true
+        }
+    }
+}
+
+public extension OwpengramServers {
+    /// The proxy an account's network connects through: the shared active proxy (`ProxySettings.effectiveActiveServer`),
+    /// except that an account on a self-hosted server skips an MTProto proxy and connects directly. Telegram accounts
+    /// always get `activeServer` unchanged; SOCKS5 proxies apply to every account.
+    static func proxy(_ activeServer: ProxyServerSettings?, selfHosted: Bool) -> ProxyServerSettings? {
+        guard let activeServer else {
+            return nil
+        }
+        if selfHosted && activeServer.reachesOnlyTelegram {
+            return nil
+        }
+        return activeServer
+    }
+}

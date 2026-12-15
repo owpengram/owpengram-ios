@@ -452,6 +452,8 @@ public final class SettingsScreen: ViewControllerComponentContainer, PeerInfoScr
         }
         self.activeSessionsContextAndCount.set(activeSessionsContextAndCountSignal)
         self.accountsAndPeers.set(activeAccountsAndPeers(context: context))
+        // OwpenGram: the other accounts' rows show their own user's flags (verified, Premium) as their server has them now.
+        let _ = owpengramRefreshOtherAccountPeers(context: context).start()
         self.notificationExceptions.set(.single(NotificationExceptionsList(peers: [:], settings: [:]))
         |> then(
             context.engine.peers.notificationExceptionsList()

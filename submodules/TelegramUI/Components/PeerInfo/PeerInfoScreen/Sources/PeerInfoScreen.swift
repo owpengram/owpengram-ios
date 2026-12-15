@@ -6815,6 +6815,8 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             self.activeSessionsContextAndCount.set(activeSessionsContextAndCountSignal)
             
             self.accountsAndPeers.set(activeAccountsAndPeers(context: context))
+            // OwpenGram: the other accounts' rows show their own user's flags (verified, Premium) as their server has them now.
+            let _ = owpengramRefreshOtherAccountPeers(context: context).start()
             self.accountsAndPeersDisposable = (self.accountsAndPeers.get()
             |> deliverOnMainQueue).startStrict(next: { [weak self] value in
                 self?.accountsAndPeersValue = value

@@ -7,6 +7,22 @@ import AccountContext
 public let maximumNumberOfAccounts = 3
 public let maximumPremiumNumberOfAccounts = 4
 
+/// OwpenGram: fetches every other account's own user once, on that account (`users.getFullUser(self)`), so the
+/// Settings account rows show flags its server changed without an update to that account (a verified badge set from
+/// the admin panel). The rows follow each account's stored user, so they redraw when it arrives.
+public func owpengramRefreshOtherAccountPeers(context: AccountContext) -> Signal<Never, NoError> {
+    return activeAccountsAndPeers(context: context)
+    |> take(1)
+    |> mapToSignal { _, others -> Signal<Never, NoError> in
+        let fetches = others.map { accountContext, _, _ -> Signal<Never, NoError> in
+            return accountContext.engine.peers.fetchAndUpdateCachedPeerData(peerId: accountContext.account.peerId)
+            |> ignoreValues
+        }
+        return combineLatest(fetches)
+        |> ignoreValues
+    }
+}
+
 public func activeAccountsAndPeers(context: AccountContext, includePrimary: Bool = false) -> Signal<((AccountContext, EnginePeer)?, [(AccountContext, EnginePeer, Int32)]), NoError> {
     let sharedContext = context.sharedContext
     return context.sharedContext.activeAccountContexts

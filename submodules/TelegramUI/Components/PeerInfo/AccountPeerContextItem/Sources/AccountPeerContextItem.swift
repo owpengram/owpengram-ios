@@ -133,6 +133,11 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
                 iconContent = .animation(content: .customEmoji(fileId: emojiStatus.fileId), size: CGSize(width: 28.0, height: 28.0), placeholderColor: self.presentationData.theme.list.mediaPlaceholderColor, themeColor: self.presentationData.theme.list.itemAccentColor, loopMode: .forever)
             }
         }
+        // OwpenGram: a verified account shows the check, as its row in Settings does (ItemListPeerItem: the check
+        // takes the emoji status' or Premium star's place, in the list's check colours).
+        if self.item.peer.isVerified {
+            iconContent = .verified(fillColor: self.presentationData.theme.list.itemCheckColors.fillColor, foregroundColor: self.presentationData.theme.list.itemCheckColors.foregroundColor, sizeType: .compact)
+        }
         // The badge (emoji status or Premium star) follows the name, so its width is kept out of the name's.
         if iconContent != nil {
             rightTextInset += 32.0

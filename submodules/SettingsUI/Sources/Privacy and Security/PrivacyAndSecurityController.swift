@@ -31,6 +31,7 @@ private final class PrivacyAndSecurityControllerArguments {
     let openProfilePhotoPrivacy: () -> Void
     let openForwardPrivacy: () -> Void
     let openPhoneNumberPrivacy: () -> Void
+    let openOwpengramFindByEmailPrivacy: () -> Void
     let openVoiceMessagePrivacy: () -> Void
     let openBioPrivacy: () -> Void
     let openBirthdayPrivacy: () -> Void
@@ -48,7 +49,7 @@ private final class PrivacyAndSecurityControllerArguments {
     let openMessagePrivacy: () -> Void
     let openGiftsPrivacy: () -> Void
     
-    init(account: Account, openBlockedUsers: @escaping () -> Void, openLastSeenPrivacy: @escaping () -> Void, openGroupsPrivacy: @escaping () -> Void, openVoiceCallPrivacy: @escaping () -> Void, openProfilePhotoPrivacy: @escaping () -> Void, openForwardPrivacy: @escaping () -> Void, openPhoneNumberPrivacy: @escaping () -> Void, openVoiceMessagePrivacy: @escaping () -> Void, openBioPrivacy: @escaping () -> Void, openBirthdayPrivacy: @escaping () -> Void, openSavedMusicPrivacy: @escaping () -> Void, openPasscode: @escaping () -> Void, openTwoStepVerification: @escaping (TwoStepVerificationAccessConfiguration?) -> Void, openPasskeys: @escaping () -> Void, openActiveSessions: @escaping () -> Void, toggleArchiveAndMuteNonContacts: @escaping (Bool) -> Void, setupAccountAutoremove: @escaping () -> Void, setupMessageAutoremove: @escaping () -> Void, openDataSettings: @escaping () -> Void, openBrowserSelection: @escaping () -> Void, openEmailSettings: @escaping (String?) -> Void, openMessagePrivacy: @escaping () -> Void, openGiftsPrivacy: @escaping () -> Void) {
+    init(account: Account, openBlockedUsers: @escaping () -> Void, openLastSeenPrivacy: @escaping () -> Void, openGroupsPrivacy: @escaping () -> Void, openVoiceCallPrivacy: @escaping () -> Void, openProfilePhotoPrivacy: @escaping () -> Void, openForwardPrivacy: @escaping () -> Void, openPhoneNumberPrivacy: @escaping () -> Void, openOwpengramFindByEmailPrivacy: @escaping () -> Void, openVoiceMessagePrivacy: @escaping () -> Void, openBioPrivacy: @escaping () -> Void, openBirthdayPrivacy: @escaping () -> Void, openSavedMusicPrivacy: @escaping () -> Void, openPasscode: @escaping () -> Void, openTwoStepVerification: @escaping (TwoStepVerificationAccessConfiguration?) -> Void, openPasskeys: @escaping () -> Void, openActiveSessions: @escaping () -> Void, toggleArchiveAndMuteNonContacts: @escaping (Bool) -> Void, setupAccountAutoremove: @escaping () -> Void, setupMessageAutoremove: @escaping () -> Void, openDataSettings: @escaping () -> Void, openBrowserSelection: @escaping () -> Void, openEmailSettings: @escaping (String?) -> Void, openMessagePrivacy: @escaping () -> Void, openGiftsPrivacy: @escaping () -> Void) {
         self.account = account
         self.openBlockedUsers = openBlockedUsers
         self.openLastSeenPrivacy = openLastSeenPrivacy
@@ -57,6 +58,7 @@ private final class PrivacyAndSecurityControllerArguments {
         self.openProfilePhotoPrivacy = openProfilePhotoPrivacy
         self.openForwardPrivacy = openForwardPrivacy
         self.openPhoneNumberPrivacy = openPhoneNumberPrivacy
+        self.openOwpengramFindByEmailPrivacy = openOwpengramFindByEmailPrivacy
         self.openVoiceMessagePrivacy = openVoiceMessagePrivacy
         self.openBioPrivacy = openBioPrivacy
         self.openBirthdayPrivacy = openBirthdayPrivacy
@@ -105,6 +107,8 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
     case privacyHeader(PresentationTheme, String)
     case blockedPeers(PresentationTheme, String, String)
     case phoneNumberPrivacy(PresentationTheme, String, String)
+    // OwpenGram: "Find Me by Email" (privacyKeyAddedByPhone) on an email server, right below "Email".
+    case owpengramFindByEmailPrivacy(PresentationTheme, String, String)
     case lastSeenPrivacy(PresentationTheme, String, String)
     case profilePhotoPrivacy(PresentationTheme, String, String)
     case voiceCallPrivacy(PresentationTheme, String, String)
@@ -142,7 +146,7 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
             return PrivacyAndSecuritySection.general.rawValue
         case .loginEmail, .loginEmailInfo:
             return PrivacyAndSecuritySection.loginEmail.rawValue
-        case .privacyHeader, .phoneNumberPrivacy, .lastSeenPrivacy, .profilePhotoPrivacy, .forwardPrivacy, .groupPrivacy, .groupPrivacyFooter, .voiceCallPrivacy, .voiceMessagePrivacy, .messagePrivacy, .bioPrivacy, .birthdayPrivacy, .savedMusicPrivacy, .giftsAutoSavePrivacy, .selectivePrivacyInfo:
+        case .privacyHeader, .phoneNumberPrivacy, .owpengramFindByEmailPrivacy, .lastSeenPrivacy, .profilePhotoPrivacy, .forwardPrivacy, .groupPrivacy, .groupPrivacyFooter, .voiceCallPrivacy, .voiceMessagePrivacy, .messagePrivacy, .bioPrivacy, .birthdayPrivacy, .savedMusicPrivacy, .giftsAutoSavePrivacy, .selectivePrivacyInfo:
             return PrivacyAndSecuritySection.privacy.rawValue
         case .autoArchiveHeader, .autoArchive, .autoArchiveInfo:
             return PrivacyAndSecuritySection.autoArchive.rawValue
@@ -179,6 +183,8 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 return 10
             case .phoneNumberPrivacy:
                 return 11
+            case .owpengramFindByEmailPrivacy:
+                return 1000
             case .lastSeenPrivacy:
                 return 12
             case .profilePhotoPrivacy:
@@ -242,6 +248,12 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 }
             case let .phoneNumberPrivacy(lhsTheme, lhsText, lhsValue):
                 if case let .phoneNumberPrivacy(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
+                    return true
+                } else {
+                    return false
+                }
+            case let .owpengramFindByEmailPrivacy(lhsTheme, lhsText, lhsValue):
+                if case let .owpengramFindByEmailPrivacy(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
                     return true
                 } else {
                     return false
@@ -429,8 +441,17 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
         }
     }
     
+    // OwpenGram: the order key; "Find Me by Email" sits between "Email" (11) and "Last Seen" (12) while keeping a
+    // stable id of its own.
+    private var sortKey: Int32 {
+        if case .owpengramFindByEmailPrivacy = self {
+            return 11 * 2 + 1
+        }
+        return self.stableId * 2
+    }
+    
     static func <(lhs: PrivacyAndSecurityEntry, rhs: PrivacyAndSecurityEntry) -> Bool {
-        return lhs.stableId < rhs.stableId
+        return lhs.sortKey < rhs.sortKey
     }
     
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
@@ -445,6 +466,10 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
             case let .phoneNumberPrivacy(_, text, value):
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: value, sectionId: self.section, style: .blocks, action: {
                     arguments.openPhoneNumberPrivacy()
+                })
+            case let .owpengramFindByEmailPrivacy(_, text, value):
+                return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: value, sectionId: self.section, style: .blocks, action: {
+                    arguments.openOwpengramFindByEmailPrivacy()
                 })
             case let .lastSeenPrivacy(_, text, value):
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: value, sectionId: self.section, style: .blocks, action: {
@@ -660,7 +685,8 @@ private func privacyAndSecurityControllerEntries(
     loginEmail: String?,
     accountPeer: EnginePeer?,
     defaultWebBrowser: String,
-    appConfiguration: AppConfiguration
+    appConfiguration: AppConfiguration,
+    owpengramFindByEmail: OwpengramFindByEmailPrivacy?
 ) -> [PrivacyAndSecurityEntry] {
     var entries: [PrivacyAndSecurityEntry] = []
     
@@ -737,13 +763,14 @@ private func privacyAndSecurityControllerEntries(
         entries.append(.loginEmailInfo(presentationData.theme, !hasLoginEmail ? presentationData.strings.PrivacySettings_LoginEmailSetupInfo : presentationData.strings.PrivacySettings_LoginEmailInfo))
     }
     
-    // OwpenGram: on an email server the row is "Email" (privacyKeyPhoneNumber is "who can see my email" there, and
-    // privacyKeyAddedByPhone "who can find me by my email", both on its screen).
+    // OwpenGram: on an email server the row is "Email" (privacyKeyPhoneNumber is "who can see my email" there), and
+    // privacyKeyAddedByPhone has its own row "Find Me by Email" below it, each showing its own value.
     let owpengramEmailServer = OwpengramIdentity.kind(appConfiguration: appConfiguration) == .email
     entries.append(.privacyHeader(presentationData.theme, presentationData.strings.PrivacySettings_PrivacyTitle))
     if let privacySettings = privacySettings {
         if owpengramEmailServer {
             entries.append(.phoneNumberPrivacy(presentationData.theme, OwpengramEmailIdentityStrings.email, stringForSelectiveSettings(strings: presentationData.strings, settings: privacySettings.phoneNumber)))
+            entries.append(.owpengramFindByEmailPrivacy(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailRow, owpengramFindByEmail.flatMap { owpengramFindByEmailPrivacyValueText(strings: presentationData.strings, value: $0) } ?? presentationData.strings.Channel_NotificationLoading))
         } else {
             entries.append(.phoneNumberPrivacy(presentationData.theme, presentationData.strings.PrivacySettings_PhoneNumber, stringForSelectiveSettings(strings: presentationData.strings, settings: privacySettings.phoneNumber)))
         }
@@ -777,6 +804,9 @@ private func privacyAndSecurityControllerEntries(
         entries.append(.groupPrivacyFooter)
     } else {
         entries.append(.phoneNumberPrivacy(presentationData.theme, owpengramEmailServer ? OwpengramEmailIdentityStrings.email : presentationData.strings.PrivacySettings_PhoneNumber, presentationData.strings.Channel_NotificationLoading))
+        if owpengramEmailServer {
+            entries.append(.owpengramFindByEmailPrivacy(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailRow, presentationData.strings.Channel_NotificationLoading))
+        }
         entries.append(.lastSeenPrivacy(presentationData.theme, presentationData.strings.PrivacySettings_LastSeen, presentationData.strings.Channel_NotificationLoading))
         entries.append(.profilePhotoPrivacy(presentationData.theme, presentationData.strings.Privacy_ProfilePhoto, presentationData.strings.Channel_NotificationLoading))
         entries.append(.bioPrivacy(presentationData.theme, presentationData.strings.Privacy_GroupsAndChannels, presentationData.strings.Channel_NotificationLoading))
@@ -896,6 +926,12 @@ public func privacyAndSecurityController(
     
     let privacySettingsPromise = Promise<AccountPrivacySettings?>()
     privacySettingsPromise.set(.single(initialSettings) |> then(context.engine.privacy.requestAccountPrivacySettings() |> map(Optional.init)))
+    
+    // OwpenGram: "Find Me by Email" (privacyKeyAddedByPhone with Nobody) on an email server.
+    let owpengramFindByEmailPromise = Promise<OwpengramFindByEmailPrivacy?>(nil)
+    if owpengramIsEmailServer(context: context) {
+        owpengramFindByEmailPromise.set(.single(nil) |> then(context.engine.privacy.owpengramFindByEmailPrivacy() |> map(Optional.init)))
+    }
         
     let blockedPeersContext = blockedPeersContext ?? BlockedPeersContext(account: context.account, subject: .blocked)
     let activeSessionsContext = activeSessionsContext ?? context.engine.privacy.activeSessions()
@@ -1157,7 +1193,8 @@ public func privacyAndSecurityController(
         |> deliverOnMainQueue
         currentInfoDisposable.set(signal.start(next: { [weak currentInfoDisposable] info in
             if let info = info {
-                pushControllerImpl?(selectivePrivacySettingsController(context: context, kind: .phoneNumber, current: info.phoneNumber, phoneDiscoveryEnabled: info.phoneDiscoveryEnabled, updated: { updated, _, updatedDiscoveryEnabled, _ in
+                // OwpenGram: on an email server "Find Me by Email" is its own row; the Email screen never writes it.
+                pushControllerImpl?(selectivePrivacySettingsController(context: context, kind: .phoneNumber, current: info.phoneNumber, phoneDiscoveryEnabled: owpengramIsEmailServer(context: context) ? nil : info.phoneDiscoveryEnabled, updated: { updated, _, updatedDiscoveryEnabled, _ in
                     if let currentInfoDisposable = currentInfoDisposable {
                         let applySetting: Signal<Void, NoError> = privacySettingsPromise.get()
                         |> filter { $0 != nil }
@@ -1171,6 +1208,18 @@ public func privacyAndSecurityController(
                         }
                         currentInfoDisposable.set(applySetting.start())
                     }
+                }), true)
+            }
+        }))
+    }, openOwpengramFindByEmailPrivacy: { [currentInfoDisposable] in
+        let signal = owpengramFindByEmailPromise.get()
+        |> filter { $0 != nil }
+        |> take(1)
+        |> deliverOnMainQueue
+        currentInfoDisposable.set(signal.start(next: { value in
+            if let value {
+                pushControllerImpl?(owpengramFindByEmailPrivacyController(context: context, current: value, updated: { updated in
+                    owpengramFindByEmailPromise.set(.single(updated))
                 }), true)
             }
         }))
@@ -1607,9 +1656,10 @@ public func privacyAndSecurityController(
         combineLatest(passkeys.get(), passkeysDataValue.get()),
         context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.App()),
         context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
-        loginEmail
+        combineLatest(loginEmail, owpengramFindByEmailPromise.get())
     )
-    |> map { presentationData, state, privacySettings, noticeView, webBrowserData, recentPeers, blockedPeersState, activeWebsitesState, accessChallengeData, twoStepAuth, passkeys, appConfiguration, accountPeer, loginEmail -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { presentationData, state, privacySettings, noticeView, webBrowserData, recentPeers, blockedPeersState, activeWebsitesState, accessChallengeData, twoStepAuth, passkeys, appConfiguration, accountPeer, loginEmailAndFindByEmail -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let (loginEmail, owpengramFindByEmail) = loginEmailAndFindByEmail
         var canAutoarchive = false
         if let data = appConfiguration.data, let hasAutoarchive = data["autoarchive_setting_available"] as? Bool {
             canAutoarchive = hasAutoarchive
@@ -1643,7 +1693,7 @@ public func privacyAndSecurityController(
             defaultWebBrowser = presentationData.strings.WebBrowser_Telegram
         }
         
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: privacyAndSecurityControllerEntries(presentationData: presentationData, state: state, privacySettings: privacySettings, accessChallengeData: accessChallengeData.data, blockedPeerCount: blockedPeersState.totalCount, activeWebsitesCount: activeWebsitesState.sessions.count, hasTwoStepAuth: twoStepAuth.0, twoStepAuthData: twoStepAuth.1, hasPasskeys: passkeys.0, displayPasskeys: displayPasskeys, canAutoarchive: canAutoarchive, isPremiumDisabled: isPremiumDisabled, isPremium: isPremium, loginEmail: loginEmail, accountPeer: accountPeer, defaultWebBrowser: defaultWebBrowser, appConfiguration: appConfiguration), style: .blocks, ensureVisibleItemTag: focusOnItemTag, animateChanges: false)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: privacyAndSecurityControllerEntries(presentationData: presentationData, state: state, privacySettings: privacySettings, accessChallengeData: accessChallengeData.data, blockedPeerCount: blockedPeersState.totalCount, activeWebsitesCount: activeWebsitesState.sessions.count, hasTwoStepAuth: twoStepAuth.0, twoStepAuthData: twoStepAuth.1, hasPasskeys: passkeys.0, displayPasskeys: displayPasskeys, canAutoarchive: canAutoarchive, isPremiumDisabled: isPremiumDisabled, isPremium: isPremium, loginEmail: loginEmail, accountPeer: accountPeer, defaultWebBrowser: defaultWebBrowser, appConfiguration: appConfiguration, owpengramFindByEmail: owpengramFindByEmail), style: .blocks, ensureVisibleItemTag: focusOnItemTag, animateChanges: false)
         
         return (controllerState, (listState, arguments))
     }

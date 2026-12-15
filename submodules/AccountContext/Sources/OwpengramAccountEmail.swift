@@ -202,8 +202,10 @@ public enum OwpengramEmailIdentityStrings {
     public static let emailNotFound = "No account with this email, or they don't allow being found by email."
     public static let emailFound = "This email belongs to an account on this server."
     public static let emailIsContact = "This person is already in your contacts. [View >]()"
+    /// Privacy and Security row and screen title for privacyKeyAddedByPhone on an email server.
+    public static let findMeByEmailRow = "Find Me by Email"
     public static let findMeByEmailTitle = "WHO CAN FIND ME BY MY EMAIL"
-    public static let findMeByEmailInfo = "People who know your email can find you on this server only if they are allowed above."
+    public static let findMeByEmailInfo = "Who can find you by searching your full email address."
     public static let whoCanSeeMyEmailTitle = "WHO CAN SEE MY EMAIL"
     public static let shareOwnEmailTitle = "Share Your Email"
 

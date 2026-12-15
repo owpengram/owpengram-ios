@@ -1097,11 +1097,8 @@ private func selectivePrivacySettingsControllerEntries(presentationData: Present
         entries.append(.settingInfo(presentationData.theme, settingInfoText, settingInfoLink))
     }
     if case .phoneNumber = kind, owpengramEmailServer {
-        // OwpenGram: privacyKeyAddedByPhone is "who can find me by my email" on an email server.
-        entries.append(.phoneDiscoveryHeader(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailTitle))
-        entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
-        entries.append(.phoneDiscoveryMyContacts(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenContacts, state.phoneDiscoveryEnabled == false))
-        entries.append(.phoneDiscoveryInfo(presentationData.theme, OwpengramEmailIdentityStrings.findMeByEmailInfo, ""))
+        // OwpenGram: on an email server privacyKeyAddedByPhone ("Find Me by Email") has its own row in Privacy and
+        // Security (owpengramFindByEmailPrivacyController), so this screen is only "who can see my email".
     } else if case .phoneNumber = kind {
         entries.append(.phoneDiscoveryHeader(presentationData.theme, presentationData.strings.PrivacyPhoneNumberSettings_DiscoveryHeader))
         entries.append(.phoneDiscoveryEverybody(presentationData.theme, presentationData.strings.PrivacySettings_LastSeenEverybody, state.phoneDiscoveryEnabled != false))
@@ -1255,7 +1252,9 @@ public func selectivePrivacySettingsController(
     updated: @escaping (SelectivePrivacySettings, (SelectivePrivacySettings, VoiceCallSettings)?, Bool?, GlobalPrivacySettings?) -> Void
 ) -> ViewController {
     let strings = context.sharedContext.currentPresentationData.with { $0 }.strings
-    
+    // OwpenGram: on an email server "Find Me by Email" (privacyKeyAddedByPhone) has its own screen, which also
+    // offers Nobody; this screen must never write it (the stock Bool would turn Nobody into My Contacts).
+    let phoneDiscoveryEnabled: Bool? = owpengramIsEmailServer(context: context) ? nil : phoneDiscoveryEnabled
     var initialEnableFor: [EnginePeer.Id: SelectivePrivacyPeer] = [:]
     var initialEnableForPremium = false
     var initialDisableFor: [EnginePeer.Id: SelectivePrivacyPeer] = [:]
@@ -1735,7 +1734,7 @@ public func selectivePrivacySettingsController(
             phoneNumber = user.phone ?? ""
         }
         // OwpenGram: an email-signup server's stand-in number gets no public t.me/+ link. On an email server the
-        // screen is "Email": who can see my email, who can find me by it.
+        // screen is "Email": who can see my email ("Find Me by Email" has its own row).
         if owpengramIsEmailSignupStandInPhone(context: context, phone: phoneNumber) {
             phoneNumber = ""
         }

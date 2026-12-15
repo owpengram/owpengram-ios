@@ -65,15 +65,6 @@ public extension TelegramEngine {
             return _internal_updatePhoneNumberDiscovery(account: self.account, value: value)
         }
 
-        /// OwpenGram: privacyKeyAddedByPhone with all three values ("Find me by email" on email servers).
-        public func owpengramFindByEmailPrivacy() -> Signal<OwpengramFindByEmailPrivacy, NoError> {
-            return _internal_owpengramFindByEmailPrivacy(account: self.account)
-        }
-
-        public func owpengramUpdateFindByEmailPrivacy(_ value: OwpengramFindByEmailPrivacy) -> Signal<Never, NoError> {
-            return _internal_owpengramUpdateFindByEmailPrivacy(account: self.account, value: value)
-        }
-
         public func updateSelectiveAccountPrivacySettings(type: UpdateSelectiveAccountPrivacySettingsType, settings: SelectivePrivacySettings) -> Signal<Void, NoError> {
             return _internal_updateSelectiveAccountPrivacySettings(account: self.account, type: type, settings: settings)
         }

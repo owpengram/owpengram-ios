@@ -17,7 +17,6 @@ import AvatarNode
 import PeerNameColorItem
 import BoostLevelIconComponent
 import PeerInfoData
-import UndoUI
 
 private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
 private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
@@ -181,34 +180,7 @@ func infoItems(
             ))
         }
         
-        // OwpenGram: on an email-signup server the number is a random stand-in: the own
-        // account shows its login email instead (tap copies it), other people's are not shown.
-        if user.id == context.account.peerId, let email = owpengramAccountEmail(context: context) {
-            let copyEmail: () -> Void = {
-                UIPasteboard.general.string = email
-                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                interaction.getController()?.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
-            }
-            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: presentationData.strings.Passport_Email_Title, text: email, textColor: .accent, action: { _, _ in
-                copyEmail()
-            }, longTapAction: nil, contextAction: { _, _, _ in
-                copyEmail()
-            }, requestLayout: { animated in
-                interaction.requestLayout(animated)
-            }))
-        } else if let email = owpengramPeerEmail(context: context, phone: user.phone) {
-            // OwpenGram (contract v2): another user's email travels in user.phone; it is shown where the number is,
-            // the tap copies it, long-press offers Copy, and it is never called, texted or shared as a number.
-            items[currentPeerInfoSection]!.append(PeerInfoScreenLabeledValueItem(id: ItemPhoneNumber, label: presentationData.strings.Passport_Email_Title, text: email, textColor: .accent, action: { _, _ in
-                UIPasteboard.general.string = email
-                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                interaction.getController()?.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
-            }, longTapAction: nil, contextAction: { node, _, _ in
-                interaction.openPeerInfoContextMenu(.email(email), node, nil)
-            }, requestLayout: { animated in
-                interaction.requestLayout(animated)
-            }))
-        } else if let phone = user.phone, !owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
+        if let phone = user.phone {
             let formattedPhone = formatPhoneNumber(context: context, number: phone)
             let label: String
             if formattedPhone.hasPrefix("+888 ") {

@@ -347,14 +347,8 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         return self.phoneAndCountryNode.phoneInputNode.formattedCodeAndNumber
     }
     
-    /// OwpenGram: false on an email server, whose accounts never upload the phonebook; the option is not offered.
-    var owpengramContactSyncOffered: Bool = true
-    
     var syncContacts: Bool {
         get {
-            if !self.owpengramContactSyncOffered {
-                return false
-            }
             if self.hasOtherAccounts {
                 return self.contactSyncNode.switchNode.isOn
             } else {
@@ -656,7 +650,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         }
 
         let contactSyncSize = self.contactSyncNode.updateLayout(width: maximumWidth)
-        if self.hasOtherAccounts && self.owpengramContactSyncOffered {
+        if self.hasOtherAccounts {
             self.contactSyncNode.isHidden = false
             items.append(AuthorizationLayoutItem(node: self.contactSyncNode, size: contactSyncSize, spacingBefore: AuthorizationLayoutItemSpacing(weight: 14.0, maxValue: 14.0), spacingAfter: AuthorizationLayoutItemSpacing(weight: 0.0, maxValue: 0.0)))
         } else {

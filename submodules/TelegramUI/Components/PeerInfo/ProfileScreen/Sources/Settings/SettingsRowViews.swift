@@ -272,15 +272,12 @@ func settingsFacts(data: PeerInfoScreenData, context: AccountContext) -> Setting
     let appConfiguration = context.currentAppConfiguration.with { $0 }
     if let settings = data.globalSettings {
         let isUser: Bool
-        // OwpenGram: an email identity's number is only a stand-in: no "is this still your number?".
-        var isEmailIdentity = false
-        if case let .user(user) = data.peer {
+        if case .user = data.peer {
             isUser = true
-            isEmailIdentity = owpengramOwnEmailIdentity(context: context, phone: user.phone)
         } else {
             isUser = false
         }
-        f.suggestion = settingsSuggestion(gracePremium: settings.premiumGracePeriod, validatePhone: settings.suggestPhoneNumberConfirmation && isUser && !isEmailIdentity, validatePassword: settings.suggestPasswordConfirmation, setupPassword: settings.suggestPasswordSetup)
+        f.suggestion = settingsSuggestion(gracePremium: settings.premiumGracePeriod, validatePhone: settings.suggestPhoneNumberConfirmation && isUser, validatePassword: settings.suggestPasswordConfirmation, setupPassword: settings.suggestPasswordSetup)
         f.otherAccounts = settings.accountsAndPeers.map { SettingsAccount(id: $0.0.account.id.int64, unread: $0.2) }
         f.walletAvailable = WalletConfiguration.with(appConfiguration: appConfiguration).isAvailable
         f.walletBalanceNano = settings.walletBalance

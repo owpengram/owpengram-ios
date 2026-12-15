@@ -50,18 +50,6 @@ final class ProfileSharingHandler: ProfileActionHandler {
             self.openPhoneCall()
         case .copyPhone:
             self.copyPhone()
-        case .copyEmail:
-            let context = self.environment.context
-            var email: String?
-            if case let .user(user) = self.environment.userPeer, user.id != context.account.peerId {
-                email = owpengramPeerEmail(context: context, phone: user.phone)
-            } else {
-                email = owpengramAccountEmail(context: context)
-            }
-            if let email {
-                UIPasteboard.general.string = email
-                self.copyToast(self.environment.presentationData.strings.Conversation_EmailCopied)
-            }
         case .shareTopicLink:
             // Today's `openUsername(linkText, true)`: the link shared (a username's collectible info when it has one).
             if let link = self.topicLink {
@@ -120,7 +108,7 @@ final class ProfileSharingHandler: ProfileActionHandler {
     private func shareContact() {
         let environment = self.environment
         let context = environment.context
-        guard case let .user(user) = environment.userPeer, let phone = user.phone, !owpengramHidesPhoneNumbers(context: context) else {
+        guard case let .user(user) = environment.userPeer, let phone = user.phone else {
             return
         }
         let contact = TelegramMediaContact(firstName: user.firstName ?? "", lastName: user.lastName ?? "", phoneNumber: phone, peerId: user.id, vCardData: nil)

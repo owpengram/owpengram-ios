@@ -789,14 +789,7 @@ extension ChatControllerImpl {
                         completion(contactsController, contactsController.mediaPickerContext)
                         strongSelf.controllerNavigationDisposable.set((contactsController.result
                                                                        |> deliverOnMainQueue).startStrict(next: { [weak self] peers in
-                            if let strongSelf = self, let (pickedPeers, _, silent, scheduleTime, text, parameters) = peers {
-                                // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
-                                let peers = owpengramFilterContactsWithPrivateEmail(context: strongSelf.context, peers: pickedPeers, present: { message in
-                                    strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
-                                })
-                                if peers.isEmpty {
-                                    return
-                                }
+                            if let strongSelf = self, let (peers, _, silent, scheduleTime, text, parameters) = peers {
                                 var textEnqueueMessage: EnqueueMessage?
                                 if let text = text, text.length > 0 {
                                     var attributes: [EngineMessage.Attribute] = []
@@ -806,7 +799,7 @@ extension ChatControllerImpl {
                                     }
                                     textEnqueueMessage = .message(text: text.string, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: strongSelf.chatLocation.threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
                                 }
-                                if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: strongSelf.context, peers: peers) {
+                                if peers.count > 1 {
                                     var enqueueMessages: [EnqueueMessage] = []
                                     if let textEnqueueMessage = textEnqueueMessage {
                                         enqueueMessages.append(textEnqueueMessage)
@@ -815,13 +808,7 @@ extension ChatControllerImpl {
                                         var media: TelegramMediaContact?
                                         switch peer {
                                         case let .peer(contact, _, _):
-                                            // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
-                                            // and no number.
-                                            if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: strongSelf.context, user: user) {
-                                                media = emailMedia
-                                                break
-                                            }
-                                            guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
+                                            guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                                 continue
                                             }
                                             let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
@@ -874,7 +861,7 @@ extension ChatControllerImpl {
                                     let dataSignal: Signal<(EngineRawPeer?,  DeviceContactExtendedData?), NoError>
                                     switch peer {
                                     case let .peer(contact, _, _):
-                                        guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
+                                        guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                             return
                                         }
                                         let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
@@ -1973,27 +1960,14 @@ extension ChatControllerImpl {
         self.effectiveNavigationController?.pushViewController(contactsController)
         self.controllerNavigationDisposable.set((contactsController.result
         |> deliverOnMainQueue).startStrict(next: { [weak self] peers in
-            if let strongSelf = self, let (pickedPeers, _, _, _, _, _) = peers {
-                // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
-                let peers = owpengramFilterContactsWithPrivateEmail(context: strongSelf.context, peers: pickedPeers, present: { message in
-                    strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
-                })
-                if peers.isEmpty {
-                    return
-                }
-                if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: strongSelf.context, peers: peers) {
+            if let strongSelf = self, let (peers, _, _, _, _, _) = peers {
+                if peers.count > 1 {
                     var enqueueMessages: [EnqueueMessage] = []
                     for peer in peers {
                         var media: TelegramMediaContact?
                         switch peer {
                             case let .peer(contact, _, _):
-                                // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
-                                // and no number.
-                                if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: strongSelf.context, user: user) {
-                                    media = emailMedia
-                                    break
-                                }
-                                guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
+                                guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                     continue
                                 }
                                 let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
@@ -2035,7 +2009,7 @@ extension ChatControllerImpl {
                     let dataSignal: Signal<(EngineRawPeer?,  DeviceContactExtendedData?), NoError>
                     switch peer {
                         case let .peer(contact, _, _):
-                            guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phoneNumber) else {
+                            guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                 return
                             }
                             let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")

@@ -197,10 +197,6 @@ private struct PushDeviceContactsResult {
 
 private func pushDeviceContacts(accountPeerId: PeerId, postbox: Postbox, network: Network, importableContacts: [DeviceContactNormalizedPhoneNumber: ImportableDeviceContactData], reimportAttempts: [TelegramDeviceContactImportIdentifier: Double]) -> Signal<PushDeviceContactsResult, NoError> {
     return postbox.transaction { transaction -> Signal<PushDeviceContactsResult, NoError> in
-        // OwpenGram: a server whose numbers are stand-ins (an email server) never gets the phonebook.
-        if OwpengramIdentity.kind(appConfiguration: currentAppConfiguration(transaction: transaction)).hidesPhoneNumbers {
-            return .single(PushDeviceContactsResult(addedReimportAttempts: [:]))
-        }
         var noLongerImportedIdentifiers = Set<TelegramDeviceContactImportIdentifier>()
         var updatedDataIdentifiers = Set<TelegramDeviceContactImportIdentifier>()
         var addedIdentifiers = Set<TelegramDeviceContactImportIdentifier>()

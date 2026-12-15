@@ -210,12 +210,6 @@ extension PeerInfoScreenNode {
                 return
             }
             if case let .user(user) = self.data?.peer, let phoneNumber = user.phone {
-                // OwpenGram: an email identity's number is only a stand-in: the row copies the email instead.
-                if owpengramOwnEmailIdentity(context: self.context, phone: phoneNumber), let email = owpengramAccountEmail(context: self.context) {
-                    UIPasteboard.general.string = email
-                    controller.present(UndoOverlayController(presentationData: self.presentationData, content: .copy(text: self.presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
-                    return
-                }
                 let introController = PrivacyIntroController(context: self.context, mode: .changePhoneNumber(phoneNumber), proceedAction: { [weak self] in
                     if let strongSelf = self, let navigationController = strongSelf.controller?.navigationController as? NavigationController {
                         navigationController.replaceTopController(ChangePhoneNumberController(context: strongSelf.context), animated: true)

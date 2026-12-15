@@ -89,7 +89,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             items[.phone]!.append(PeerInfoScreenActionItem(id: 1, text: "Restore Subscription", action: {
                 interaction.openSettings(.premiumManagement)
             }))
-        } else if settings.suggestPhoneNumberConfirmation, case let .user(peer) = data.peer, !owpengramOwnEmailIdentity(context: context, phone: peer.phone) {
+        } else if settings.suggestPhoneNumberConfirmation, case let .user(peer) = data.peer {
             let phoneNumber = formatPhoneNumber(context: context, number: peer.phone ?? "")
             items[.phone]!.append(PeerInfoScreenInfoItem(id: 0, title: presentationData.strings.Settings_CheckPhoneNumberTitle(phoneNumber).string, text: .markdown(presentationData.strings.Settings_CheckPhoneNumberText), linkAction: { link in
                 if case .tap = link {
@@ -496,7 +496,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: owpengramOwnEmailIdentity(context: context, phone: user.phone) ? presentationData.strings.Passport_Email_Title : presentationData.strings.Settings_PhoneNumber, icon: owpengramOwnEmailIdentity(context: context, phone: user.phone) ? PresentationResourcesSettings.email : PresentationResourcesSettings.recentCalls, action: {
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }
@@ -597,11 +597,8 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
 /// phone is a random display number; its server sends the signup email in the
 /// app config (owpengram_account_email), and that is shown instead.
 func owpengramOwnPhoneDisplay(context: AccountContext, phone: String?) -> String {
-    if let email = owpengramAccountEmail(context: context) {
+    if let data = context.currentAppConfiguration.with({ $0 }).data, let email = data["owpengram_account_email"] as? String, !email.isEmpty {
         return email
-    }
-    if let phone, owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
-        return ""
     }
     return phone.flatMap { formatPhoneNumber(context: context, number: $0) } ?? ""
 }

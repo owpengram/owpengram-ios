@@ -275,7 +275,6 @@ class DefaultIntentHandler: INExtension, INSendMessageIntentHandling, INSearchFo
                         case .upgrading:
                             return .single(nil)
                         case let .authorized(account):
-                            let _ = owpengramSiriAccountIsSelfHosted.swap(OwpengramServers.server(accountBasePath: account.basePath) != nil)
                             return applicationSettings(accountManager: accountManager)
                             |> deliverOnMainQueue
                             |> map { settings -> Account in

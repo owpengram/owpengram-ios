@@ -166,7 +166,7 @@ func settingsTabItemSignal(context: AccountContext, accountsAndPeers: Signal<((A
     |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge -> SettingsTabItemValue in
         let badge = settingsTabBadge(
             notificationsWarning: shouldDisplayNotificationsPermissionWarning(status: notificationsAuthorizationStatus, suppressed: notificationsWarningSuppressed),
-            validatePhone: suggestions.contains(.validatePhoneNumber) && !owpengramOwnEmailIdentity(context: context, phone: nil),
+            validatePhone: suggestions.contains(.validatePhoneNumber),
             validatePassword: suggestions.contains(.validatePassword),
             otherAccountsUnread: accountTabBarAvatarBadge
         )

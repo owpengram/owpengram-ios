@@ -397,14 +397,7 @@ final class ChatReportPeerTitlePanelNode: ChatTitleAccessoryPanelNode {
         
         let updatedButtons: [ChatReportPeerTitleButton]
         if let _ = interfaceState.renderedPeer?.peer {
-            // OwpenGram: an email identity's number is only a stand-in, there is nothing to share.
-            let hideSharePhone = owpengramOwnEmailIdentity(context: self.context, phone: nil)
-            updatedButtons = peerButtons(interfaceState).filter { button in
-                if case .shareMyPhoneNumber = button {
-                    return !hideSharePhone
-                }
-                return true
-            }
+            updatedButtons = peerButtons(interfaceState)
         } else {
             updatedButtons = []
         }

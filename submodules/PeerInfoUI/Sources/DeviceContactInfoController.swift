@@ -840,29 +840,7 @@ private final class DeviceContactInfoController: ItemListController, MFMessageCo
     }
 }
 
-/// OwpenGram: `subject` without the stand-in numbers of `context`'s server (nil context: unchanged).
-private func owpengramSubjectWithoutStandInPhones(_ subject: DeviceContactInfoSubject, context: AccountContext?) -> DeviceContactInfoSubject {
-    guard let context else {
-        return subject
-    }
-    switch subject {
-    case let .vcard(peer, id, data):
-        return .vcard(peer, id, owpengramContactDataWithoutStandInPhones(context: context, contactData: data))
-    case let .filter(peer, contactId, data, completion):
-        return .filter(peer: peer, contactId: contactId, contactData: owpengramContactDataWithoutStandInPhones(context: context, contactData: data), completion: completion)
-    case let .create(peer, data, isSharing, shareViaException, completion):
-        return .create(peer: peer, contactData: owpengramContactDataWithoutStandInPhones(context: context, contactData: data), isSharing: isSharing, shareViaException: shareViaException, completion: completion)
-    }
-}
-
 public func deviceContactInfoController(context: ShareControllerAccountContext, environment: ShareControllerEnvironment, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, subject: DeviceContactInfoSubject, completed: (() -> Void)?, cancelled: (() -> Void)?) -> ViewController {
-    // OwpenGram: a server's stand-in numbers are never shown, called, shared or written to the phonebook.
-    var owpengramAppContext: AccountContext?
-    if let appContext = (context as? ShareControllerAppAccountContext)?.context, owpengramHidesPhoneNumbers(context: appContext) {
-        owpengramAppContext = appContext
-    }
-    let subject = owpengramSubjectWithoutStandInPhones(subject, context: owpengramAppContext)
-    
     var initialState = DeviceContactInfoState()
     if case let .create(peer, contactData, _, _, _) = subject {
         var peerPhoneNumber: String?
@@ -871,7 +849,7 @@ public func deviceContactInfoController(context: ShareControllerAccountContext, 
         if case let .user(peer) = peer {
             firstName = peer.firstName ?? ""
             lastName = peer.lastName ?? ""
-            if let phone = peer.phone, owpengramAppContext.flatMap({ owpengramIsEmailSignupStandInPhone(context: $0, phone: phone) }) != true {
+            if let phone = peer.phone {
                 let formattedPhone = formatPhoneNumber(phone)
                 peerPhoneNumber = formattedPhone
                 initialState.phoneNumbers.append(EditingPhoneNumber(id: initialState.nextPhoneNumber, label: "_$!<Mobile>!$_", value: formattedPhone))

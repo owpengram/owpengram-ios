@@ -158,8 +158,6 @@ enum PeerInfoMemberAction {
 enum PeerInfoContextSubject {
     case bio
     case phone(String)
-    /// OwpenGram: another user's email (contract v2), shown where the number is.
-    case email(String)
     case link(customLink: String?)
     case businessHours(String)
     case businessLocation(String)
@@ -2256,16 +2254,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                     return
                 }
                 var actions: [ContextMenuAction] = []
-                if copyPhone, let email = owpengramAccountEmail(context: strongSelf.context) {
-                    actions.append(ContextMenuAction(content: .text(title: strongSelf.presentationData.strings.Conversation_ContextMenuCopyEmail, accessibilityLabel: strongSelf.presentationData.strings.Conversation_ContextMenuCopyEmail), action: { [weak self] in
-                        if let strongSelf = self {
-                            UIPasteboard.general.string = email
-
-                            let presentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }
-                            strongSelf.controller?.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
-                        }
-                    }))
-                } else if copyPhone, let phone = user.phone, !phone.isEmpty, !owpengramIsEmailSignupStandInPhone(context: strongSelf.context, phone: phone) {
+                if copyPhone, let phone = user.phone, !phone.isEmpty {
                     actions.append(ContextMenuAction(content: .text(title: strongSelf.presentationData.strings.Settings_CopyPhoneNumber, accessibilityLabel: strongSelf.presentationData.strings.Settings_CopyPhoneNumber), action: { [weak self] in
                         if let strongSelf = self {
                             UIPasteboard.general.string = formatPhoneNumber(context: strongSelf.context, number: phone)
@@ -6994,7 +6983,7 @@ public final class PeerInfoScreenImpl: ViewController, PeerInfoScreen, KeyShortc
             let tabBarItem: Signal<(String, UIImage?, UIImage?, String?, String?, Bool, Bool), NoError> = combineLatest(queue: .mainQueue(), self.context.sharedContext.presentationData, notificationsAuthorizationStatus.get(), notificationsWarningSuppressed.get(), context.engine.notices.getServerProvidedSuggestions(), accountTabBarAvatar, accountTabBarAvatarBadge)
             |> map { presentationData, notificationsAuthorizationStatus, notificationsWarningSuppressed, suggestions, accountTabBarAvatar, accountTabBarAvatarBadge -> (String, UIImage?, UIImage?, String?, String?, Bool, Bool) in
                 let notificationsWarning = shouldDisplayNotificationsPermissionWarning(status: notificationsAuthorizationStatus, suppressed:  notificationsWarningSuppressed)
-                let phoneNumberWarning = suggestions.contains(.validatePhoneNumber) && !owpengramOwnEmailIdentity(context: context, phone: nil)
+                let phoneNumberWarning = suggestions.contains(.validatePhoneNumber)
                 let passwordWarning = suggestions.contains(.validatePassword)
                 var otherAccountsBadge: String?
                 if accountTabBarAvatarBadge > 0 {

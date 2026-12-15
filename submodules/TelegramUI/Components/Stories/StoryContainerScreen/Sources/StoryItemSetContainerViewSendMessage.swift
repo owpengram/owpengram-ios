@@ -2067,18 +2067,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                         }
                         self.controllerNavigationDisposable.set((contactsController.result
                         |> deliverOnMainQueue).start(next: { [weak self, weak view] peers in
-                            guard let self, let view, let (pickedPeers, _, silent, scheduleTime, text, _) = peers else {
-                                return
-                            }
-                            // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
-                            let peers = owpengramFilterContactsWithPrivateEmail(context: component.context, peers: pickedPeers, present: { [weak view] message in
-                                guard let view, let component = view.component else {
-                                    return
-                                }
-                                let presentationData = component.context.sharedContext.currentPresentationData.with({ $0 }).withUpdated(theme: component.theme)
-                                component.controller()?.present(textAlertController(context: component.context, updatedPresentationData: (presentationData, .single(presentationData)), title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
-                            })
-                            if peers.isEmpty {
+                            guard let self, let view, let (peers, _, silent, scheduleTime, text, _) = peers else {
                                 return
                             }
 
@@ -2093,7 +2082,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                                 }
                                 textEnqueueMessage = .message(text: text.string, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: nil, replyToMessageId: nil, replyToStoryId: focusedStoryId, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
                             }
-                            if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: component.context, peers: peers) {
+                            if peers.count > 1 {
                                 var enqueueMessages: [EnqueueMessage] = []
                                 if let textEnqueueMessage = textEnqueueMessage {
                                     enqueueMessages.append(textEnqueueMessage)
@@ -2102,13 +2091,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                                     var media: TelegramMediaContact?
                                     switch peer {
                                     case let .peer(contact, _, _):
-                                        // OwpenGram (contract v2): a contact whose phone carries an email is shared as a vCard with EMAIL
-                                        // and no number.
-                                        if case let .user(user) = contact, let emailMedia = owpengramEmailContactMedia(context: component.context, user: user) {
-                                            media = emailMedia
-                                            break
-                                        }
-                                        guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phoneNumber) else {
+                                        guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                             continue
                                         }
                                         let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")
@@ -2141,7 +2124,7 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                                 let dataSignal: Signal<(EnginePeer?, DeviceContactExtendedData?), NoError>
                                 switch peer {
                                 case let .peer(contact, _, _):
-                                    guard case let .user(contact) = contact, let phoneNumber = contact.phone, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phoneNumber) else {
+                                    guard case let .user(contact) = contact, let phoneNumber = contact.phone else {
                                         return
                                     }
                                     let contactData = DeviceContactExtendedData(basicData: DeviceContactBasicData(firstName: contact.firstName ?? "", lastName: contact.lastName ?? "", phoneNumbers: [DeviceContactPhoneNumberData(label: "_$!<Mobile>!$_", value: phoneNumber)]), middleName: "", prefix: "", suffix: "", organization: "", jobTitle: "", department: "", emailAddresses: [], urls: [], addresses: [], birthdayDate: nil, socialProfiles: [], instantMessagingProfiles: [], note: "")

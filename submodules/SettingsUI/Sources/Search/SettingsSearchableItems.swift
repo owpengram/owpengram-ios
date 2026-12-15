@@ -214,17 +214,12 @@ private func profileSearchableItems(
             alternate: synonyms(strings.SettingsSearch_Synonyms_EditProfile_PhoneNumber),
             icon: icon,
             breadcrumbs: [strings.EditProfile_Title],
-            // OwpenGram: an email identity has no real number to change (this also serves the deep link).
-            isVisible: !owpengramOwnEmailIdentity(context: context, phone: nil),
             present: { context, _, present in
                 let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
                 |> deliverOnMainQueue).start(next: { peer in
                     var phoneNumber: String?
                     if case let .user(user) = peer {
                         phoneNumber = user.phone
-                    }
-                    if owpengramOwnEmailIdentity(context: context, phone: phoneNumber) {
-                        return
                     }
                     present(.push, PrivacyIntroController(context: context, mode: .changePhoneNumber(phoneNumber ?? ""), proceedAction: {
                         present(.push, ChangePhoneNumberController(context: context))
@@ -2675,14 +2670,10 @@ private func privacySearchableItems(context: AccountContext, privacySettings: Ac
         )
     )
     
-    // OwpenGram: on an email server the phone-number privacy row is "Email" (who can see my email), and
-    // "Find Me by Email" (privacyKeyAddedByPhone) is a row of its own.
-    let owpengramEmailServer = owpengramIsEmailServer(context: context)
-    let phoneNumberPrivacyTitle = owpengramEmailServer ? OwpengramEmailIdentityStrings.email : strings.Privacy_PhoneNumber
     items.append(
         SettingsSearchableItem(
             id: "privacy/phone-number",
-            title: phoneNumberPrivacyTitle,
+            title: strings.Privacy_PhoneNumber,
             alternate: [],
             icon: icon,
             breadcrumbs: [strings.Settings_PrivacySettings],
@@ -2695,7 +2686,7 @@ private func privacySearchableItems(context: AccountContext, privacySettings: Ac
         SettingsSearchableItem(
             id: "privacy/phone-number/never",
             icon: icon,
-            breadcrumbs: [strings.Settings_PrivacySettings, phoneNumberPrivacyTitle],
+            breadcrumbs: [strings.Settings_PrivacySettings, strings.Privacy_PhoneNumber],
             isVisible: false,
             present: { context, _, present in
                 presentSelectivePrivacySettings(context, .phoneNumber, .neverAllow, present)
@@ -2706,27 +2697,10 @@ private func privacySearchableItems(context: AccountContext, privacySettings: Ac
         SettingsSearchableItem(
             id: "privacy/phone-number/always",
             icon: icon,
-            breadcrumbs: [strings.Settings_PrivacySettings, phoneNumberPrivacyTitle],
+            breadcrumbs: [strings.Settings_PrivacySettings, strings.Privacy_PhoneNumber],
             isVisible: false,
             present: { context, _, present in
                 presentSelectivePrivacySettings(context, .phoneNumber, .alwaysAllow, present)
-            }
-        )
-    )
-    items.append(
-        SettingsSearchableItem(
-            id: "privacy/find-by-email",
-            title: OwpengramEmailIdentityStrings.findMeByEmailRow,
-            alternate: ["Who can find me by email"],
-            icon: icon,
-            breadcrumbs: [strings.Settings_PrivacySettings],
-            isVisible: owpengramEmailServer,
-            present: { context, _, present in
-                let _ = (context.engine.privacy.owpengramFindByEmailPrivacy()
-                |> take(1)
-                |> deliverOnMainQueue).start(next: { value in
-                    present(.push, owpengramFindByEmailPrivacyController(context: context, current: value, updated: { _ in }))
-                })
             }
         )
     )

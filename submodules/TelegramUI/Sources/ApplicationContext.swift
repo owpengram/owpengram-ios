@@ -148,7 +148,6 @@ final class AuthorizedApplicationContext {
     private var presentationDataDisposable: Disposable?
     private var displayAlertsDisposable: Disposable?
     private var removeNotificationsDisposable: Disposable?
-    private var owpengramContactSyncOffDisposable: Disposable?
     
     private var applicationInForegroundDisposable: Disposable?
     
@@ -786,27 +785,10 @@ final class AuthorizedApplicationContext {
         })
        
         let importableContacts = self.context.sharedContext.contactDataManager?.importable() ?? .single([:])
-        // OwpenGram: a server whose numbers are stand-ins (an email server) never gets the phonebook; the stored
-        // setting is turned off there too, so the contacts permission prompts stay away.
-        let owpengramIsSelfHosted = self.context.owpengramProductBrand != nil
-        let owpengramHidesPhones: Signal<Bool, NoError> = self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.App())
-        |> map { appConfiguration -> Bool in
-            return owpengramIsSelfHosted && OwpengramIdentity.kind(appConfiguration: appConfiguration).hidesPhoneNumbers
-        }
-        |> distinctUntilChanged
-        let owpengramEngine = self.context.engine
-        self.owpengramContactSyncOffDisposable = (combineLatest(owpengramHidesPhones, self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ContactsSettings()))
-        |> filter { hidesPhoneNumbers, settings in
-            return hidesPhoneNumbers && settings.synchronizeContacts
-        }
-        |> take(1)
-        |> mapToSignal { _ -> Signal<Never, NoError> in
-            return owpengramEngine.contacts.updateIsContactSynchronizationEnabled(isContactSynchronizationEnabled: false)
-        }).start()
-        let optionalImportableContacts = combineLatest(self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.contactsSettings)), owpengramHidesPhones)
-        |> mapToSignal { preferences, hidesPhoneNumbers -> Signal<[DeviceContactNormalizedPhoneNumber: ImportableDeviceContactData], NoError> in
+        let optionalImportableContacts = self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.contactsSettings))
+        |> mapToSignal { preferences -> Signal<[DeviceContactNormalizedPhoneNumber: ImportableDeviceContactData], NoError> in
             let settings: ContactsSettings = preferences?.get(ContactsSettings.self) ?? .defaultSettings
-            if settings.synchronizeContacts && !hidesPhoneNumbers {
+            if settings.synchronizeContacts {
                 return importableContacts
             } else {
                 return .single([:])
@@ -887,7 +869,6 @@ final class AuthorizedApplicationContext {
         self.passcodeStatusDisposable.dispose()
         self.displayAlertsDisposable?.dispose()
         self.removeNotificationsDisposable?.dispose()
-        self.owpengramContactSyncOffDisposable?.dispose()
         self.presentationDataDisposable?.dispose()
         self.enablePostboxTransactionsDiposable?.dispose()
         self.termsOfServiceProceedToBotDisposable.dispose()

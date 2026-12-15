@@ -1300,8 +1300,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 title = "" //"\u{00A0}"
             }
             if title.isEmpty {
-                // OwpenGram: an email-signup server's stand-in number is never the title.
-                if case let .user(user) = peer, let phone = user.phone, !owpengramIsEmailSignupStandInPhone(context: self.context, phone: phone) {
+                if case let .user(user) = peer, let phone = user.phone {
                     title = formatPhoneNumber(context: self.context, number: phone)
                 } else if let addressName = peer.addressName {
                     title = "@\(addressName)"
@@ -1318,7 +1317,7 @@ final class PeerInfoHeaderNode: ASDisplayNode {
                 var subtitle = owpengramOwnPhoneDisplay(context: self.context, phone: user.phone)
                 
                 if let mainUsername = user.addressName, !mainUsername.isEmpty {
-                    subtitle = subtitle.isEmpty ? "@\(mainUsername)" : "\(subtitle) • @\(mainUsername)"
+                    subtitle = "\(subtitle) • @\(mainUsername)"
                 }
                 subtitleStringText = subtitle
                 subtitleAttributes = MultiScaleTextState.Attributes(font: Font.regular(17.0), color: .white)

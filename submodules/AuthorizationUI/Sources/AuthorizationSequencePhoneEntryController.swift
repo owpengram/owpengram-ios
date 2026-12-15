@@ -123,11 +123,6 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
                     return
                 }
                 self.owpengramEmailSignupEnabled = true
-                // OwpenGram: an email server's accounts never upload the phonebook, so it is not offered here.
-                if self.isNodeLoaded {
-                    self.controllerNode.owpengramContactSyncOffered = false
-                    self.requestLayout(transition: .immediate)
-                }
                 self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))
                 self.owpengramShowEmailEntryIfNeeded()
             }))
@@ -170,8 +165,7 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
             guard let self else {
                 return
             }
-            // OwpenGram: email accounts never upload the phonebook (EMAIL_IDENTITY_CONTRACT.md).
-            self.loginWithNumber?(number, false)
+            self.loginWithNumber?(number, self.controllerNode.syncContacts)
         })
         (self.navigationController as? NavigationController)?.pushViewController(controller)
     }
@@ -231,9 +225,6 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         
         if let (code, name, number) = self.currentData {
             self.controllerNode.codeAndNumber = (code, name, number)
-        }
-        if self.owpengramEmailSignupEnabled {
-            self.controllerNode.owpengramContactSyncOffered = false
         }
         self.displayNodeDidLoad()
         

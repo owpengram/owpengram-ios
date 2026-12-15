@@ -170,10 +170,7 @@ final class SettingsScreenComponent: Component {
                 return ""
             }
             var parts: [String] = []
-            // OwpenGram: the own login email in the stand-in number's place on an email-signup server.
-            if let email = owpengramAccountEmail(context: context) {
-                parts.append(email)
-            } else if let phone = user.phone, !phone.isEmpty, !owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
+            if let phone = user.phone, !phone.isEmpty {
                 parts.append(formatPhoneNumber(context: context, number: phone))
             }
             if let username = user.addressName, !username.isEmpty {

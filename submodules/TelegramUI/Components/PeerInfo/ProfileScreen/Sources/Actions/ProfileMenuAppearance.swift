@@ -229,8 +229,6 @@ func profileMenuItemAppearance(_ item: ProfileMenuItem, strings: PresentationStr
         return ProfileMenuItemAppearance(text: strings.UserInfo_PhoneCall, icon: contextIcon("PhoneCall"), actsAfterDismissal: true)
     case .copyPhone:
         return ProfileMenuItemAppearance(text: strings.MyProfile_PhoneActionCopy, icon: contextIcon("Copy"), actsAfterDismissal: true)
-    case .copyEmail:
-        return ProfileMenuItemAppearance(text: strings.Conversation_ContextMenuCopyEmail, icon: contextIcon("Copy"), actsAfterDismissal: true)
     case .copyUsername:
         return ProfileMenuItemAppearance(text: strings.MyProfile_UsernameActionCopy, icon: contextIcon("Copy"), actsAfterDismissal: true)
     case .copyBirthday:

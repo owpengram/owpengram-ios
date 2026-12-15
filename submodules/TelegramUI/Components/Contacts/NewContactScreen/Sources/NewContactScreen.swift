@@ -36,8 +36,6 @@ final class NewContactScreenComponent: Component {
         let firstName: String
         let lastName: String
         let phoneNumber: String
-        /// OwpenGram: the email typed on an email server (the add-contact input is an email there).
-        let email: String?
         let syncContactToPhone: Bool
         let addToPrivacyExceptions: Bool
         let note: NSAttributedString
@@ -100,11 +98,6 @@ final class NewContactScreenComponent: Component {
         private var syncContactToPhone = true
         private var addToPrivacyExceptions = false
         
-        /// OwpenGram: on an email server a new contact is found by email (contacts.resolvePhone with the login
-        /// encoding of the address), never by number. The email field uses `phoneTag`.
-        private var owpengramEmailMode = false
-        private var owpengramEmail = ""
-        
         private var cachedChevronImage: (UIImage, PresentationTheme)?
         
         private var composer: MFMessageComposeViewController?
@@ -162,8 +155,6 @@ final class NewContactScreenComponent: Component {
             var note = NSAttributedString()
             if case let .peer(resolvedPeer, _) = self.resolvedPeer {
                 peer = resolvedPeer
-            } else if self.owpengramEmailMode {
-                return nil
             }
             if let view = self.nameSection.findTaggedView(tag: self.firstNameTag) as? ListTextFieldItemComponent.View {
                 firstName = view.currentText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -190,7 +181,6 @@ final class NewContactScreenComponent: Component {
                 firstName: firstName,
                 lastName: lastName,
                 phoneNumber: phoneNumber,
-                email: self.owpengramEmailMode ? self.owpengramEmail.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
                 syncContactToPhone: self.syncContactToPhone,
                 addToPrivacyExceptions: self.addToPrivacyExceptions,
                 note: note
@@ -231,59 +221,6 @@ final class NewContactScreenComponent: Component {
             if let view = self.nameSection.findTaggedView(tag: tag) as? ListTextFieldItemComponent.View {
                 view.activateInput()
             }
-            if let view = self.phoneSection.findTaggedView(tag: tag) as? ListTextFieldItemComponent.View {
-                view.activateInput()
-            }
-        }
-        
-        /// OwpenGram: the email field changed; the account is looked up a moment after typing stops.
-        private func owpengramEmailUpdated(_ value: String) {
-            guard let component = self.component else {
-                return
-            }
-            self.owpengramEmail = value
-            self.resolvedPeerDisposable.set(nil)
-            self.resolvedPeer = nil
-            if !self.isUpdating {
-                self.state?.updated(transition: .easeInOut(duration: 0.2))
-            }
-            guard let encoded = owpengramEncodedEmailLookup(value) else {
-                return
-            }
-            let context = component.context
-            let resolve: Signal<EnginePeer?, NoError> = context.engine.peers.resolvePeerByPhone(phone: encoded, ageLimit: 60)
-            |> beforeStarted({ [weak self] in
-                guard let self else {
-                    return
-                }
-                self.resolvedPeer = .resolving
-                if !self.isUpdating {
-                    self.state?.updated(transition: .easeInOut(duration: 0.2))
-                }
-            })
-            self.resolvedPeerDisposable.set(((Signal<EnginePeer?, NoError>.complete() |> delay(1.0, queue: Queue.mainQueue()))
-            |> then(resolve)
-            |> deliverOnMainQueue).start(next: { [weak self] peer in
-                guard let self else {
-                    return
-                }
-                if let peer {
-                    self.resolvedPeerDisposable.set((context.engine.data.get(TelegramEngine.EngineData.Item.Peer.IsContact(id: peer.id)) |> deliverOnMainQueue).start(next: { [weak self] isContact in
-                        guard let self else {
-                            return
-                        }
-                        self.resolvedPeer = .peer(peer: peer, isContact: isContact)
-                        if !self.isUpdating {
-                            self.state?.updated(transition: .easeInOut(duration: 0.2))
-                        }
-                    }))
-                } else {
-                    self.resolvedPeer = .notFound
-                    if !self.isUpdating {
-                        self.state?.updated(transition: .easeInOut(duration: 0.2))
-                    }
-                }
-            }))
         }
         
         func deactivateInput() {
@@ -336,12 +273,9 @@ final class NewContactScreenComponent: Component {
             if self.component == nil {
                 if let peer = component.initialData.peer {
                     self.resolvedPeer = .peer(peer: peer, isContact: false)
-                } else if owpengramIsEmailServer(context: component.context) {
-                    self.owpengramEmailMode = true
                 }
                 
-                // OwpenGram: an email identity's number is only a stand-in, there is nothing to share.
-                if component.initialData.shareViaException && !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
+                if component.initialData.shareViaException {
                     self.addToPrivacyExceptions = true
                 }
                 
@@ -505,24 +439,7 @@ final class NewContactScreenComponent: Component {
             var phoneFooterComponent: AnyComponent<Empty>?
             
             if let peer = component.initialData.peer {
-                // OwpenGram: an email-signup server's stand-in number is not shown (as a hidden one, with nothing to
-                // be shared later). A user whose phone carries an email (contract v2) shows it, read-only, where
-                // stock shows the number.
-                if let email = owpengramPeerEmail(context: component.context, phone: component.initialData.phoneNumber) {
-                    phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
-                        ListActionItemComponent(
-                            theme: theme,
-                            style: .glass,
-                            title: AnyComponent(VStack([
-                                AnyComponentWithIdentity(id: "title", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: OwpengramEmailIdentityStrings.email.lowercased(), font: Font.regular(14.0), textColor: theme.list.itemPrimaryTextColor))))),
-                                AnyComponentWithIdentity(id: "value", component: AnyComponent(MultilineTextComponent(text: .plain(NSAttributedString(string: email, font: Font.regular(17.0), textColor: theme.list.itemAccentColor)))))
-                            ], alignment: .left, spacing: 4.0)),
-                            contentInsets: UIEdgeInsets(top: 15.0, left: 0.0, bottom: 15.0, right: 0.0),
-                            accessory: nil,
-                            action: nil
-                        )))
-                    )
-                } else if let phone = component.initialData.phoneNumber, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phone) {
+                if let phone = component.initialData.phoneNumber {
                     phoneSectionItems.append(AnyComponentWithIdentity(id: "phone", component: AnyComponent(
                         ListActionItemComponent(
                             theme: theme,
@@ -550,72 +467,9 @@ final class NewContactScreenComponent: Component {
                             action: nil
                         )))
                     )
-                    if !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
-                        phoneFooterComponent = AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: strings.AddContact_ContactWillBeSharedAfterMutual(peer.compactDisplayTitle).string, font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
-                            maximumNumberOfLines: 0
-                        ))
-                    }
-                }
-            } else if self.owpengramEmailMode {
-                // OwpenGram: on an email server the new contact is found by email.
-                phoneSectionItems.append(AnyComponentWithIdentity(id: "email", component: AnyComponent(ListTextFieldItemComponent(
-                    style: .glass,
-                    theme: theme,
-                    initialText: self.owpengramEmail,
-                    resetText: nil,
-                    placeholder: OwpengramEmailIdentityStrings.email,
-                    clearButtonAccessibilityLabel: strings.WebSearch_RecentSectionClear,
-                    autocapitalizationType: .none,
-                    autocorrectionType: .no,
-                    returnKeyType: .done,
-                    keyboardType: .emailAddress,
-                    updated: { [weak self] value in
-                        self?.owpengramEmailUpdated(value)
-                    },
-                    tag: self.phoneTag
-                ))))
-                
-                if let resolvedPeer = self.resolvedPeer {
-                    if self.cachedChevronImage == nil || self.cachedChevronImage?.1 !== environment.theme {
-                        self.cachedChevronImage = (generateTintedImage(image: UIImage(bundleImageName: "Item List/InlineTextRightArrow"), color: environment.theme.list.itemAccentColor)!, environment.theme)
-                    }
-                    let emailFooterRawText: String
-                    switch resolvedPeer {
-                    case .resolving:
-                        emailFooterRawText = ""
-                    case let .peer(_, isContact):
-                        emailFooterRawText = isContact ? OwpengramEmailIdentityStrings.emailIsContact : OwpengramEmailIdentityStrings.emailFound
-                    case .notFound:
-                        emailFooterRawText = OwpengramEmailIdentityStrings.emailNotFound
-                    }
-                    let emailFooterText = NSMutableAttributedString(attributedString: parseMarkdownIntoAttributedString(emailFooterRawText, attributes: footerAttributes))
-                    if let range = emailFooterText.string.range(of: ">"), let chevronImage = self.cachedChevronImage?.0 {
-                        emailFooterText.addAttribute(.attachment, value: chevronImage, range: NSRange(range, in: emailFooterText.string))
-                    }
                     phoneFooterComponent = AnyComponent(MultilineTextComponent(
-                        text: .plain(emailFooterText),
-                        maximumNumberOfLines: 0,
-                        highlightColor: environment.theme.list.itemAccentColor.withAlphaComponent(0.1),
-                        highlightInset: UIEdgeInsets(top: 0.0, left: 0.0, bottom: 0.0, right: -8.0),
-                        highlightAction: { attributes in
-                            if let _ = attributes[NSAttributedString.Key(rawValue: TelegramTextAttributes.URL)] {
-                                return NSAttributedString.Key(rawValue: TelegramTextAttributes.URL)
-                            } else {
-                                return nil
-                            }
-                        },
-                        tapAction: { [weak self] _, _ in
-                            guard let self, let component = self.component, case let .peer(peer, _) = self.resolvedPeer else {
-                                return
-                            }
-                            let context = component.context
-                            context.sharedContext.pushPeerInfoController(context: context, peer: peer, source: self.environment?.controller(), push: { infoController in
-                                if let navigationController = context.sharedContext.mainWindow?.viewController as? NavigationController {
-                                    navigationController.pushViewController(infoController)
-                                }
-                            })
-                        }
+                        text: .plain(NSAttributedString(string: strings.AddContact_ContactWillBeSharedAfterMutual(peer.compactDisplayTitle).string, font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
+                        maximumNumberOfLines: 0
                     ))
                 }
             } else {
@@ -811,7 +665,7 @@ final class NewContactScreenComponent: Component {
                 )))
             ]
             var optionsFooterComponent: AnyComponent<Empty>?
-            if let peer = component.initialData.peer, component.initialData.shareViaException, !owpengramOwnEmailIdentity(context: component.context, phone: nil) {
+            if let peer = component.initialData.peer, component.initialData.shareViaException {
                 optionsSectionItems.append(
                     AnyComponentWithIdentity(id: "privacy", component: AnyComponent(ListActionItemComponent(
                         theme: theme,
@@ -1248,42 +1102,7 @@ public class NewContactScreen: ViewControllerComponentContainer {
     
     fileprivate func complete(result: NewContactScreenComponent.Result) {
         let entities = generateChatInputTextEntities(result.note)
-        if let peer = result.peer, let email = result.email, let encodedEmail = owpengramEncodedEmailLookup(email) {
-            // OwpenGram (contract v2): a person found by email is added the way stock imports a number:
-            // contacts.importContacts with the encoded email, so the server keeps the email as this contact's
-            // number (the owner-local fact) and the person is a contact here at once (ContactPeerIds updated
-            // from the result). contacts.addContact stays the fallback.
-            let context = self.context
-            let _ = (context.engine.contacts.importContact(
-                firstName: result.firstName,
-                lastName: result.lastName,
-                phoneNumber: encodedEmail,
-                noteText: result.note.string,
-                noteEntities: entities
-            )
-            |> mapToSignal { importedPeerId -> Signal<Never, NoError> in
-                if importedPeerId == peer.id {
-                    return .complete()
-                }
-                return context.engine.contacts.addContactInteractively(
-                    peerId: peer.id,
-                    firstName: result.firstName,
-                    lastName: result.lastName,
-                    phoneNumber: encodedEmail,
-                    noteText: result.note.string,
-                    noteEntities: entities,
-                    addToPrivacyExceptions: false
-                )
-                |> `catch` { _ -> Signal<Never, NoError> in
-                    return .complete()
-                }
-            }
-            |> deliverOnMainQueue).startStandalone(completed: { [weak self] in
-                if !result.syncContactToPhone {
-                    self?.completion(result.peer, nil, nil)
-                }
-            })
-        } else if let peer = result.peer {
+        if let peer = result.peer {
             let _ = (self.context.engine.contacts.addContactInteractively(
                 peerId: peer.id,
                 firstName: result.firstName,
@@ -1326,14 +1145,7 @@ public class NewContactScreen: ViewControllerComponentContainer {
             
             // The card's numbers stay; the edited number leads, replacing the one it was edited from.
             var phoneNumbers: [DeviceContactPhoneNumberData] = baseContactData?.basicData.phoneNumbers ?? []
-            // OwpenGram: a server's stand-in numbers are never written to the phonebook.
-            let context = self.context
-            phoneNumbers.removeAll(where: { owpengramIsEmailSignupStandInPhone(context: context, phone: $0.value) })
-            var emailAddresses: [DeviceContactEmailAddressData] = baseContactData?.emailAddresses ?? []
-            if let email = result.email, !email.isEmpty, !emailAddresses.contains(where: { $0.value.lowercased() == email.lowercased() }) {
-                emailAddresses.append(DeviceContactEmailAddressData(label: "_$!<Other>!$_", value: email))
-            }
-            if !result.phoneNumber.isEmpty && !owpengramIsEmailSignupStandInPhone(context: context, phone: result.phoneNumber) {
+            if !result.phoneNumber.isEmpty {
                 let editedNumber = formatPhoneNumber(result.phoneNumber)
                 if let initialNumber = self.initialData.phoneNumber, formatPhoneNumber(initialNumber) != editedNumber {
                     phoneNumbers.removeAll(where: { formatPhoneNumber($0.value) == formatPhoneNumber(initialNumber) })
@@ -1357,7 +1169,7 @@ public class NewContactScreen: ViewControllerComponentContainer {
                 organization: baseContactData?.organization ?? "",
                 jobTitle: baseContactData?.jobTitle ?? "",
                 department: baseContactData?.department ?? "",
-                emailAddresses: emailAddresses,
+                emailAddresses: baseContactData?.emailAddresses ?? [],
                 urls: urls,
                 addresses: baseContactData?.addresses ?? [],
                 birthdayDate: baseContactData?.birthdayDate,

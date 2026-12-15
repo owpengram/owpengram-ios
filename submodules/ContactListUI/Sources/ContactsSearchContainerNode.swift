@@ -356,23 +356,7 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                 let highlightQuery: String? = highlightTitleMatches ? query : nil
                 let foundLocalContacts: Signal<([EnginePeer], [EnginePeer.Id: EnginePeer.Presence]), NoError>
                 if categories.contains(.cloudContacts) {
-                    // OwpenGram (contract v2): on an email server the contacts' decoded emails match too.
-                    foundLocalContacts = combineLatest(
-                        context.engine.contacts.searchContacts(query: query.lowercased()),
-                        owpengramContactsMatchingEmail(context: context, query: query)
-                    )
-                    |> map { found, emailPeers -> ([EnginePeer], [EnginePeer.Id: EnginePeer.Presence]) in
-                        if emailPeers.isEmpty {
-                            return found
-                        }
-                        var peers = found.0
-                        var peerIds = Set(peers.map(\.id))
-                        for peer in emailPeers where !peerIds.contains(peer.id) {
-                            peerIds.insert(peer.id)
-                            peers.append(peer)
-                        }
-                        return (peers, found.1)
-                    }
+                    foundLocalContacts = context.engine.contacts.searchContacts(query: query.lowercased())
                 } else {
                     foundLocalContacts = .single(([], [:]))
                 }
@@ -380,17 +364,8 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                 if categories.contains(.global) {
                     foundRemoteContacts = .single(previousFoundRemoteContacts.with({ $0 }))
                     |> then(
-                        // OwpenGram (contract v2): a full email asks the server for that person.
-                        combineLatest(
-                            context.engine.contacts.searchRemotePeers(query: query),
-                            owpengramResolveEmailQuery(context: context, query: query)
-                        )
-                        |> map { found, emailPeer -> ([FoundPeer], [FoundPeer]) in
-                            guard let emailPeer, !found.0.contains(where: { $0.peer.id == emailPeer.id }), !found.1.contains(where: { $0.peer.id == emailPeer.id }) else {
-                                return (found.0, found.1)
-                            }
-                            return (found.0, [FoundPeer(peer: emailPeer, subscribers: nil)] + found.1)
-                        }
+                        context.engine.contacts.searchRemotePeers(query: query)
+                        |> map { ($0.0, $0.1) }
                         |> delay(0.2, queue: Queue.concurrentDefaultQueue())
                     )
                 } else {
@@ -499,8 +474,11 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                         }
                         
                         if case let .user(user) = peer {
-                            if requirePhoneNumbers && !owpengramContactIsShareable(context: context, peer: peer) {
-                                continue
+                            if requirePhoneNumbers {
+                                let phone = user.phone ?? ""
+                                if phone.isEmpty {
+                                    continue
+                                }
                             }
                             if excludeBots {
                                 if user.botInfo != nil {
@@ -534,8 +512,11 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                             }
 
                             if case let .user(user) = peer.peer {
-                                if requirePhoneNumbers && !owpengramContactIsShareable(context: context, peer: peer.peer) {
-                                    continue
+                                if requirePhoneNumbers {
+                                    let phone = user.phone ?? ""
+                                    if phone.isEmpty {
+                                        continue
+                                    }
                                 }
                                 if excludeBots {
                                     if user.botInfo != nil {
@@ -571,8 +552,11 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                                 continue
                             }
 
-                            if case .user = peer.peer, requirePhoneNumbers, !owpengramContactIsShareable(context: context, peer: peer.peer) {
-                                continue
+                            if case let .user(user) = peer.peer, requirePhoneNumbers {
+                                let phone = user.phone ?? ""
+                                if phone.isEmpty {
+                                    continue
+                                }
                             }
 
                             if !existingPeerIds.contains(peer.peer.id) {

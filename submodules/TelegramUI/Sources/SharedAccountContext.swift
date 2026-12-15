@@ -883,24 +883,6 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     }
                 }
                 for accountRecord in addedAccounts {
-                    // OwpenGram: a sign-in that ends on a user already signed in on the same server (an email login
-                    // gives no number to check beforehand) keeps no second slot: the newer record is logged out and
-                    // the existing account becomes the current one, as desktop's intro_step.cpp does. User ids are only
-                    // unique per server, so other servers' accounts never count; Telegram accounts stay stock.
-                    if let account = accountRecord.1 {
-                        let scopeKey = OwpengramServers.scopeKey(accountBasePath: account.basePath)
-                        if !scopeKey.isEmpty, let existing = self.activeAccountsValue!.accounts.first(where: { other in
-                            return other.0 != account.id && other.2 < accountRecord.2 && other.1.account.peerId == account.peerId && other.1.account.testingEnvironment == account.testingEnvironment && OwpengramServers.scopeKey(accountBasePath: other.1.account.basePath) == scopeKey
-                        }) {
-                            Logger.shared.log("SharedAccountContext", "OwpenGram: record \(accountRecord.0) is the user of \(existing.0) on the same server, logging it out")
-                            let existingId = existing.0
-                            let _ = accountManager.transaction({ transaction -> Void in
-                                transaction.setCurrentId(existingId)
-                            }).start()
-                            let _ = logoutFromAccount(id: accountRecord.0, accountManager: accountManager, alreadyLoggedOutRemotely: false).start()
-                            continue
-                        }
-                    }
                     if let account = accountRecord.1 {
                         if existingAccountPeerKeys.contains(AccountPeerKey(peerId: account.peerId, isTestingEnvironment: account.testingEnvironment)) {
                             let _ = accountManager.transaction({ transaction in
@@ -3426,12 +3408,6 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func makeChatQrCodeScreen(context: AccountContext, peer: EnginePeer, threadId: Int64?, temporary: Bool) -> ViewController {
-        // OwpenGram: on a server whose numbers are stand-ins the own code is never a t.me/+<number> link: without a
-        // username it is the contact token.
-        var temporary = temporary
-        if case let .user(user) = peer, user.id == context.account.peerId, (user.addressName ?? "").isEmpty, owpengramHidesPhoneNumbers(context: context) {
-            temporary = true
-        }
         return QrStudioScreen(context: context, peer: peer, threadId: threadId, temporary: temporary)
     }
     

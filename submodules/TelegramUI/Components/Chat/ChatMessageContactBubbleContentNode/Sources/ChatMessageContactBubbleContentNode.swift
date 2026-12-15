@@ -175,10 +175,6 @@ public class ChatMessageContactBubbleContentNode: ChatMessageBubbleContentNode {
                     canMessage = true
                 }
                 
-                // OwpenGram: on a server whose numbers are stand-ins a shared contact has no number (the server blanks it):
-                // the card shows its vCard email instead, and offers no "add with phone".
-                let owpengramHidesPhones = owpengramHidesPhoneNumbers(context: item.context)
-                let owpengramNoPhone = owpengramHidesPhones && (selectedContact.phoneNumber.isEmpty || owpengramIsEmailSignupStandInPhone(context: item.context, phone: selectedContact.phoneNumber))
                 let info: String
                 if let previousContact = previousContact, previousContact.isEqual(to: selectedContact), let contactInfo = previousContactInfo {
                     info = contactInfo
@@ -190,14 +186,13 @@ public class ChatMessageContactBubbleContentNode: ChatMessageBubbleContentNode {
                         
                         let infoLineLimit = 5
                         var infoComponents: [String] = []
-                        // OwpenGram: an email-signup server's stand-in numbers are not shown.
                         if !contactData.basicData.phoneNumbers.isEmpty {
                             for phone in contactData.basicData.phoneNumbers {
-                                if infoComponents.count < infoLineLimit && !owpengramIsEmailSignupStandInPhone(context: item.context, phone: phone.value) {
+                                if infoComponents.count < infoLineLimit {
                                     infoComponents.append(formatPhoneNumber(context: item.context, number: phone.value))
                                 }
                             }
-                        } else if !owpengramNoPhone && !owpengramIsEmailSignupStandInPhone(context: item.context, phone: selectedContact.phoneNumber) {
+                        } else {
                              infoComponents.append(formatPhoneNumber(context: item.context, number: selectedContact.phoneNumber))
                         }
                         if infoComponents.count < infoLineLimit {
@@ -213,17 +208,12 @@ public class ChatMessageContactBubbleContentNode: ChatMessageBubbleContentNode {
                             }
                         }
                         info = infoComponents.joined(separator: "\n")
-                    } else if owpengramNoPhone || owpengramIsEmailSignupStandInPhone(context: item.context, phone: selectedContact.phoneNumber) {
-                        info = ""
                     } else {
                         info = formatPhoneNumber(context: item.context, number: selectedContact.phoneNumber)
                     }
                 }
                 
                 canAdd = !item.associatedData.deviceContactsNumbers.contains(selectedContact.phoneNumber)
-                if owpengramNoPhone {
-                    canAdd = false
-                }
                     
                 updatedContactInfo = info
                 

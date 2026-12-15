@@ -2505,19 +2505,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             return
         }
         
-        // OwpenGram: a self-hosted server's stand-in number ("888…") never becomes a CallKit phone handle. When the
-        // account's server cannot be told yet, the number is dropped too.
-        let payloadPhoneNumber = payloadJson["phoneNumber"] as? String
-        let isTelegramAccount = Atomic<Bool>(value: false)
-        if let value = payloadPhoneNumber, OwpengramIdentity.hasStandInPrefix(value, prefixes: OwpengramIdentity.defaultStandInPrefixes) {
-            let _ = (self.sharedContextPromise.get()
-            |> take(1)).start(next: { sharedApplicationContext in
-                let _ = isTelegramAccount.swap(OwpengramServers.server(rootPath: sharedApplicationContext.sharedContext.basePath, id: accountId) == nil)
-            })
-        } else {
-            let _ = isTelegramAccount.swap(true)
-        }
-        let phoneNumber: String? = isTelegramAccount.with({ $0 }) ? payloadPhoneNumber : nil
+        let phoneNumber = payloadJson["phoneNumber"] as? String
         
         if let fromIdString = payloadJson["from_id"] as? String, let fromId = Int64(fromIdString), let groupCallIdString = payloadJson["group_call_id"] as? String, let groupCallId = Int64(groupCallIdString), let messageIdString = payloadJson["msg_id"] as? String, let messageId = Int32(messageIdString), let fromTitle = payloadJson["from_title"] as? String {
             guard let callKitIntegration = CallKitIntegration.shared else {

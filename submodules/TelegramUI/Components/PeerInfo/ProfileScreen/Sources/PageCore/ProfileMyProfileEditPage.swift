@@ -35,12 +35,7 @@ enum ProfileMyProfileEditPage {
         }
         var phone = ""
         if case let .user(user) = data?.peer, let number = user.phone {
-            // OwpenGram: an email identity's row is its login email, not the stand-in number.
-            if owpengramOwnEmailIdentity(context: context, phone: number), let email = owpengramAccountEmail(context: context) {
-                phone = email
-            } else {
-                phone = formatPhoneNumber(context: context, number: number)
-            }
+            phone = formatPhoneNumber(context: context, number: number)
         }
         var username = ""
         if let addressName = data?.peer?.addressName, !addressName.isEmpty {
@@ -117,12 +112,7 @@ enum ProfileMyProfileEditPage {
             content.onValue = onBirthday
             return ProfileInfoCardView.Row(id: id, label: "", value: NSAttributedString(), hasTap: false, hasMenu: false, accessibilityLabel: strings.Settings_Birthday, custom: content)
         case let .myProfilePhone(phone):
-            var ownPhone: String?
-            if case let .user(user) = data?.peer {
-                ownPhone = user.phone
-            }
-            let isEmail = owpengramOwnEmailIdentity(context: context, phone: ownPhone)
-            return ProfileScreenComponent.disclosureRow(id: id, icon: isEmail ? PresentationResourcesSettings.email : PresentationResourcesSettings.recentCalls, title: isEmail ? strings.Passport_Email_Title : strings.Settings_PhoneNumber, value: .text(phone), rowsContext: c, contents: &contents)
+            return ProfileScreenComponent.disclosureRow(id: id, icon: PresentationResourcesSettings.recentCalls, title: strings.Settings_PhoneNumber, value: .text(phone), rowsContext: c, contents: &contents)
         case let .myProfileUsername(username):
             return ProfileScreenComponent.disclosureRow(id: id, icon: PresentationResourcesSettings.email, title: strings.Settings_Username, value: .text(username), rowsContext: c, contents: &contents)
         case .myProfileColor:

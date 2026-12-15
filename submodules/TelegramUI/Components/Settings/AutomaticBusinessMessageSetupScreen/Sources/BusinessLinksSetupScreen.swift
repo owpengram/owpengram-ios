@@ -740,10 +740,6 @@ public final class BusinessLinksSetupScreen: ViewControllerComponentContainer {
             if let settings {
                 displayPhone = settings.phoneDiscoveryEnabled
             }
-            // OwpenGram: an email-signup server's stand-in number is not offered as a link.
-            if let phone = accountPeer?.phone, owpengramIsEmailSignupStandInPhone(context: context, phone: phone) {
-                displayPhone = false
-            }
             
             return InitialData(
                 accountPeer: accountPeer,

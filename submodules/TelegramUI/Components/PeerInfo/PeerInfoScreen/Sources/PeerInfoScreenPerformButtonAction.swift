@@ -566,8 +566,7 @@ extension PeerInfoScreenNode {
                         }
                     }
                     
-                    // OwpenGram: on a server whose numbers are stand-ins another user's contact is never shared.
-                    if user.botInfo == nil && data.isContact, case let .user(peer) = strongSelf.data?.peer, let phone = peer.phone, !owpengramHidesPhoneNumbers(context: strongSelf.context) {
+                    if user.botInfo == nil && data.isContact, case let .user(peer) = strongSelf.data?.peer, let phone = peer.phone {
                         items.append(.action(ContextMenuActionItem(text: presentationData.strings.Profile_ShareContactButton, icon: { theme in
                             generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Forward"), color: theme.contextMenu.primaryColor)
                         }, action: { [weak self] _, f in

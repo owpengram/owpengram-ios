@@ -73,16 +73,13 @@ public struct ProfileRowContext: Equatable {
     public var canEdit: Bool
     /// My Profile (slice 7b): the rows' Edit and Remove, no calls; the birthday's and bio's tap is the menu.
     public var isMyProfile: Bool
-    /// OwpenGram: the phone row holds the own login email (an email-signup server's stand-in number is not shown).
-    public var phoneIsEmail: Bool
 
-    public init(accountIsFromUS: Bool, birthdayGiftAllowed: Bool, canTranslateBio: Bool, canEdit: Bool = false, isMyProfile: Bool = false, phoneIsEmail: Bool = false) {
+    public init(accountIsFromUS: Bool, birthdayGiftAllowed: Bool, canTranslateBio: Bool, canEdit: Bool = false, isMyProfile: Bool = false) {
         self.accountIsFromUS = accountIsFromUS
         self.birthdayGiftAllowed = birthdayGiftAllowed
         self.canTranslateBio = canTranslateBio
         self.canEdit = canEdit
         self.isMyProfile = isMyProfile
-        self.phoneIsEmail = phoneIsEmail
     }
 }
 
@@ -94,9 +91,6 @@ private func menuItem(_ kind: ProfileMenuItemKind, _ action: ProfileAction) -> P
 /// a non-contact too, entering an edit mode whose fields are disabled (slice 3a, Decision 8).
 public func profileRowInteraction(_ row: ProfileInfoRow, context: ProfileRowContext) -> ProfileRowInteraction {
     switch row {
-    case .phone where context.phoneIsEmail:
-        // OwpenGram: the own login email: the tap copies it, nothing to edit or call.
-        return ProfileRowInteraction(tap: .perform(.copyEmail), menu: [menuItem(.copyEmail, .copyEmail)])
     case let .phone(_, isAnonymous) where context.isMyProfile:
         // My Profile (OPH:87-145): Edit (the change-number flow) and Copy, no calls.
         return ProfileRowInteraction(

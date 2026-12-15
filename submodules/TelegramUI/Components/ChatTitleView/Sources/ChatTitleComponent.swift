@@ -742,22 +742,17 @@ public final class ChatTitleComponent: Component {
                                 content: .text(component.strings.ChatList_AuthorHidden)
                             )]
                         } else {
-                            // OwpenGram: an email-signup server's stand-in number is never the title.
-                            if !peerView.isContact, let user = peer as? TelegramUser, !user.flags.contains(.isSupport), user.botInfo == nil, let phone = user.phone, !phone.isEmpty, !owpengramIsEmailSignupStandInPhone(context: component.context, phone: phone) {
+                            if !peerView.isContact, let user = peer as? TelegramUser, !user.flags.contains(.isSupport), user.botInfo == nil, let phone = user.phone, !phone.isEmpty {
                                 titleSegments = [AnimatedTextComponent.Item(
                                     id: AnyHashable(0),
                                     isUnbreakable: true,
                                     content: .text(formatPhoneNumber(context: component.context, number: phone))
                                 )]
                             } else {
-                                var title = EnginePeer(peer).displayTitle(strings: component.strings, displayOrder: component.nameDisplayOrder)
-                                if let user = peer as? TelegramUser {
-                                    title = owpengramTitleWithoutStandInPhone(context: component.context, user: user, title: title, strings: component.strings)
-                                }
                                 titleSegments = [AnimatedTextComponent.Item(
                                     id: AnyHashable(0),
                                     isUnbreakable: true,
-                                    content: .text(title)
+                                    content: .text(EnginePeer(peer).displayTitle(strings: component.strings, displayOrder: component.nameDisplayOrder))
                                 )]
                             }
                         }

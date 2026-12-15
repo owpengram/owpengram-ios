@@ -20,17 +20,7 @@ extension SettingsScreen {
         }
         let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
         var actions: [ContextMenuAction] = []
-        // OwpenGram: the own login email in the stand-in number's place on an email-signup server.
-        if let email = owpengramAccountEmail(context: self.context) {
-            actions.append(ContextMenuAction(content: .text(title: presentationData.strings.Conversation_ContextMenuCopyEmail, accessibilityLabel: presentationData.strings.Conversation_ContextMenuCopyEmail), action: { [weak self] in
-                guard let self else {
-                    return
-                }
-                UIPasteboard.general.string = email
-                let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
-                self.present(UndoOverlayController(presentationData: presentationData, content: .copy(text: presentationData.strings.Conversation_EmailCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
-            }))
-        } else if let phone = user.phone, !phone.isEmpty, !owpengramIsEmailSignupStandInPhone(context: self.context, phone: phone) {
+        if let phone = user.phone, !phone.isEmpty {
             actions.append(ContextMenuAction(content: .text(title: presentationData.strings.Settings_CopyPhoneNumber, accessibilityLabel: presentationData.strings.Settings_CopyPhoneNumber), action: { [weak self] in
                 guard let self else {
                     return

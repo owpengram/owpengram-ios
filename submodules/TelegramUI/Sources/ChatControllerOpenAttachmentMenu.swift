@@ -789,7 +789,14 @@ extension ChatControllerImpl {
                         completion(contactsController, contactsController.mediaPickerContext)
                         strongSelf.controllerNavigationDisposable.set((contactsController.result
                                                                        |> deliverOnMainQueue).startStrict(next: { [weak self] peers in
-                            if let strongSelf = self, let (peers, _, silent, scheduleTime, text, parameters) = peers {
+                            if let strongSelf = self, let (pickedPeers, _, silent, scheduleTime, text, parameters) = peers {
+                                // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
+                                let peers = owpengramFilterContactsWithPrivateEmail(context: strongSelf.context, peers: pickedPeers, present: { message in
+                                    strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                                })
+                                if peers.isEmpty {
+                                    return
+                                }
                                 var textEnqueueMessage: EnqueueMessage?
                                 if let text = text, text.length > 0 {
                                     var attributes: [EngineMessage.Attribute] = []
@@ -1966,7 +1973,14 @@ extension ChatControllerImpl {
         self.effectiveNavigationController?.pushViewController(contactsController)
         self.controllerNavigationDisposable.set((contactsController.result
         |> deliverOnMainQueue).startStrict(next: { [weak self] peers in
-            if let strongSelf = self, let (peers, _, _, _, _, _) = peers {
+            if let strongSelf = self, let (pickedPeers, _, _, _, _, _) = peers {
+                // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
+                let peers = owpengramFilterContactsWithPrivateEmail(context: strongSelf.context, peers: pickedPeers, present: { message in
+                    strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                })
+                if peers.isEmpty {
+                    return
+                }
                 if peers.count > 1 || owpengramContactSelectionCarriesEmail(context: strongSelf.context, peers: peers) {
                     var enqueueMessages: [EnqueueMessage] = []
                     for peer in peers {

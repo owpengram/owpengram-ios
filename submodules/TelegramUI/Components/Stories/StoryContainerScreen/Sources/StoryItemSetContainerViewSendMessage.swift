@@ -2067,7 +2067,18 @@ final class StoryItemSetContainerSendMessage: @unchecked(Sendable) {
                         }
                         self.controllerNavigationDisposable.set((contactsController.result
                         |> deliverOnMainQueue).start(next: { [weak self, weak view] peers in
-                            guard let self, let view, let (peers, _, silent, scheduleTime, text, _) = peers else {
+                            guard let self, let view, let (pickedPeers, _, silent, scheduleTime, text, _) = peers else {
+                                return
+                            }
+                            // OwpenGram email server: a contact whose email is private has nothing to share; say so, send the rest.
+                            let peers = owpengramFilterContactsWithPrivateEmail(context: component.context, peers: pickedPeers, present: { [weak view] message in
+                                guard let view, let component = view.component else {
+                                    return
+                                }
+                                let presentationData = component.context.sharedContext.currentPresentationData.with({ $0 }).withUpdated(theme: component.theme)
+                                component.controller()?.present(textAlertController(context: component.context, updatedPresentationData: (presentationData, .single(presentationData)), title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), in: .window(.root))
+                            })
+                            if peers.isEmpty {
                                 return
                             }
 

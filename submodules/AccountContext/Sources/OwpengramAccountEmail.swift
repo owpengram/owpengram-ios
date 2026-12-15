@@ -163,16 +163,56 @@ public func owpengramResolveEmailQuery(context: AccountContext, query: String) -
 }
 
 /// Whether a contact picker that stock limits to "contacts with a phone" lists `peer`: on a server whose numbers are
-/// stand-ins only contacts that carry an email; elsewhere, as stock, those with a number.
+/// stand-ins every contact (one whose email is private is listed too, so nobody seems to vanish, and picking them
+/// explains there is nothing to share: `owpengramContactsWithPrivateEmail`); elsewhere, as stock, those with a number.
 public func owpengramContactIsShareable(context: AccountContext, peer: EnginePeer) -> Bool {
     guard case let .user(user) = peer else {
         return true
     }
-    let phone = user.phone ?? ""
     if owpengramHidesPhoneNumbers(context: context) {
-        return owpengramPeerEmail(context: context, phone: phone) != nil
+        return true
     }
-    return !phone.isEmpty
+    return !(user.phone ?? "").isEmpty
+}
+
+/// The picked contacts that can't be shared on a server whose numbers are stand-ins: their email is private (the
+/// viewer gets phone "" or a stand-in), so a vCard would be empty. Empty elsewhere.
+public func owpengramContactsWithPrivateEmail(context: AccountContext, peers: [ContactListPeer]) -> [TelegramUser] {
+    guard owpengramHidesPhoneNumbers(context: context) else {
+        return []
+    }
+    var result: [TelegramUser] = []
+    for peer in peers {
+        if case let .peer(peer, _, _) = peer, case let .user(user) = peer, owpengramPeerEmail(context: context, phone: user.phone) == nil {
+            result.append(user)
+        }
+    }
+    return result
+}
+
+/// Drops the contacts with a private email from a share selection (`owpengramContactsWithPrivateEmail`) and, if
+/// there were any, shows "<Name> keeps their email private, so there is nothing to share." through `present`.
+/// Returns what is left to send.
+public func owpengramFilterContactsWithPrivateEmail(context: AccountContext, peers: [ContactListPeer], present: (String) -> Void) -> [ContactListPeer] {
+    let privateUsers = owpengramContactsWithPrivateEmail(context: context, peers: peers)
+    if privateUsers.isEmpty {
+        return peers
+    }
+    let privateIds = Set(privateUsers.map(\.id))
+    let names = privateUsers.map { user -> String in
+        let name = [user.firstName ?? "", user.lastName ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+        if name.isEmpty, let username = user.addressName, !username.isEmpty {
+            return "@\(username)"
+        }
+        return name
+    }
+    present(OwpengramEmailIdentityStrings.emailPrivateNothingToShare(names: names))
+    return peers.filter { peer in
+        if case let .peer(peer, _, _) = peer {
+            return !privateIds.contains(peer.id)
+        }
+        return true
+    }
 }
 
 /// A shared contact for a user whose phone carries an email (contract v2): `phone_number` "" and a vCard with EMAIL.
@@ -215,6 +255,19 @@ public enum OwpengramEmailIdentityStrings {
             return "Share your email \(email)?"
         }
         return "Share your email \(email) with \(peerTitle)?"
+    }
+
+    /// Picking a contact whose email is private on an email server (the same words as Android's
+    /// OwpgContactEmailPrivate): "<Name> keeps their email private, so there is nothing to share."
+    public static func emailPrivateNothingToShare(names: [String]) -> String {
+        let named = names.filter { !$0.isEmpty }
+        if named.isEmpty {
+            return "This person keeps their email private, so there is nothing to share."
+        }
+        if named.count == 1 {
+            return "\(named[0]) keeps their email private, so there is nothing to share."
+        }
+        return "\(named.joined(separator: ", ")) keep their emails private, so there is nothing to share for them."
     }
 
     /// The OwpenGram Login approval prompt's share option.

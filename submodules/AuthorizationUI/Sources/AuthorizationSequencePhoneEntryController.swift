@@ -357,8 +357,10 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     }
     
     public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        guard let windowScene = self.view.window?.windowScene else {
-            preconditionFailure()
+        // OwpenGram: on an email sign-in server this screen sits under the email screen, out of the window, when the
+        // passkey sheet asks for its anchor: use the login flow's window.
+        guard let windowScene = self.view.window?.windowScene ?? self.navigationController?.view.window?.windowScene ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return ASPresentationAnchor()
         }
         return ASPresentationAnchor(windowScene: windowScene)
     }

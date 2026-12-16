@@ -189,8 +189,13 @@ private func synchronizeLocalizationUpdates(accountManager: AccountManager<Teleg
         |> mapToSignal { differences -> Signal<Void, SynchronizeLocalizationUpdatesError> in
             let parsedDifferences = differences.map(parseLangPackDifference)
             return accountManager.transaction { transaction -> Signal<Void, SynchronizeLocalizationUpdatesError> in
+                // OwpenGram: the account may have stopped being the active one
+                // while the request was in flight; its server's strings stay out.
+                if !OwpengramLocalization.mayUpdate(postbox: postbox) {
+                    return .fail(.done)
+                }
                 let (primary, secondary) = getLocalization(transaction)
-                
+
                 var currentSettings = transaction.getSharedData(SharedDataKeys.localizationSettings)?.get(LocalizationSettings.self) ?? LocalizationSettings(primaryComponent: LocalizationComponent(languageCode: "en", localizedName: "English", localization: Localization(version: 0, entries: []), customPluralizationCode: nil), secondaryComponent: nil)
                 
                 for difference in parsedDifferences {
@@ -247,7 +252,7 @@ private func synchronizeLocalizationUpdates(accountManager: AccountManager<Teleg
             case .reset:
                 return accountManager.transaction { transaction -> Signal<Void, Void> in
                     let (primary, _) = getLocalization(transaction)
-                    return _internal_downloadAndApplyLocalization(accountManager: accountManager, postbox: postbox, network: network, languageCode: primary.code)
+                    return _internal_downloadAndApplyLocalization(accountManager: accountManager, postbox: postbox, network: network, languageCode: primary.code, onlyIfActive: true)
                     |> mapError { _ -> Void in
                         return Void()
                     }

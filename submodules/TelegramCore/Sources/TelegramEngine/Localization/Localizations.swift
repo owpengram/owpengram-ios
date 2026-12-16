@@ -108,7 +108,9 @@ public enum DownloadAndApplyLocalizationError {
     case generic
 }
 
-func _internal_downloadAndApplyLocalization(accountManager: AccountManager<TelegramAccountManagerTypes>, postbox: Postbox, network: Network, languageCode: String) -> Signal<Void, DownloadAndApplyLocalizationError> {
+/// `onlyIfActive` (OwpenGram): the background sync's full reload writes the shared
+/// localization only if this account is still the active one when the download ends.
+func _internal_downloadAndApplyLocalization(accountManager: AccountManager<TelegramAccountManagerTypes>, postbox: Postbox, network: Network, languageCode: String, onlyIfActive: Bool = false) -> Signal<Void, DownloadAndApplyLocalizationError> {
     return _internal_requestLocalizationPreview(network: network, identifier: languageCode)
     |> mapError { _ -> DownloadAndApplyLocalizationError in
         return .generic
@@ -132,6 +134,9 @@ func _internal_downloadAndApplyLocalization(accountManager: AccountManager<Teleg
                 secondaryComponent = LocalizationComponent(languageCode: secondaryCode, localizedName: "", localization: components[1], customPluralizationCode: nil)
             }
             return accountManager.transaction { transaction -> Signal<Void, DownloadAndApplyLocalizationError> in
+                if onlyIfActive && !OwpengramLocalization.mayUpdate(postbox: postbox) {
+                    return .complete()
+                }
                 transaction.updateSharedData(SharedDataKeys.localizationSettings, { _ in
                     return PreferencesEntry(LocalizationSettings(primaryComponent: LocalizationComponent(languageCode: preview.languageCode, localizedName: preview.localizedTitle, localization: primaryLocalization, customPluralizationCode: preview.customPluralizationCode), secondaryComponent: secondaryComponent))
                 })

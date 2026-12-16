@@ -977,4 +977,76 @@ final class SpeechModelLibraryTests: XCTestCase {
         withExtendedLifetime(request) {
         }
     }
+
+    /// OwpenGram: two servers list other documents for the same lines (the chosen account switching between a Telegram
+    /// and an OwpenGram account swapped their files back and forth). A file stays the server's that installed it: under
+    /// another server's list it serves as installed (downloaded, no update, no download of its line, not pruned); only
+    /// its own server's list updates or replaces it, across launches; a line no file serves downloads as usual.
+    func testAnotherServersFileServesAsInstalled() throws {
+        let fetcher = FakeFetcher()
+        let library = self.library(fetcher, stallTimeout: 60.0)
+        let owpengram = "owpengram.org"
+        // Telegram's list (scope ""): en-ru-uk and Indonesian.
+        let telegramPack = self.record(3, ["en", "ru", "uk"])
+        let telegramIndonesian = self.record(20, ["id"], fileName: "id.tzf.gz")
+        library.update(records: [telegramPack, telegramIndonesian])
+        let first = self.ensure(library, [telegramPack, telegramIndonesian])
+        fetcher.finish(3, content: Data("telegram".utf8))
+        fetcher.finish(20, content: Data("telegram id".utf8))
+        waitFor { self.currentCompletions == [true] }
+        let telegramURL = try XCTUnwrap(library.localURL(for: telegramPack))
+
+        // The OwpenGram server's list: en-ru-uk as another document, a model superseding Indonesian, and Persian.
+        let owpengramPack = self.record(103, ["en", "ru", "uk"])
+        let owpengramIndonesianMalay = self.record(121, ["id", "ms"], fileName: "id-ms.tzf.gz")
+        let owpengramPersian = self.record(105, ["fa"], fileName: "en-fa.tzf.gz")
+        library.update(records: [owpengramPack, owpengramIndonesianMalay, owpengramPersian], scope: owpengram)
+        XCTAssertEqual(library.localURL(for: owpengramPack), telegramURL)
+        XCTAssertTrue(library.isDownloaded(owpengramPack))
+        library.downloadUpdates()
+        let second = self.ensure(library, [owpengramPack])
+        let explicit = library.ensure([owpengramPack], updatingOlder: true, progress: { _ in }, completion: { _ in })
+        waitFor { self.currentCompletions == [true, true] }
+        XCTAssertEqual(fetcher.callCount, 2)
+        // Telegram's files are not this list's to prune, superseded or not.
+        library.prune(keeping: [103, 121, 105], lines: [owpengramPack.line, owpengramIndonesianMalay.line, owpengramPersian.line])
+        XCTAssertTrue(library.isDownloaded(telegramPack))
+        XCTAssertTrue(library.isDownloaded(telegramIndonesian))
+        // A line no file serves downloads through the current list, as that server's.
+        let third = self.ensure(library, [owpengramPersian])
+        fetcher.finish(105, content: Data("owpengram fa".utf8))
+        waitFor { self.currentCompletions == [true, true, true] }
+        let owpengramPersianURL = try XCTUnwrap(library.localURL(for: owpengramPersian))
+
+        // Telegram's list again, with a newer en-ru-uk: its own line updates, OwpenGram's Persian serves as installed.
+        let telegramPackV2 = self.record(4, ["en", "ru", "uk"])
+        let telegramPersian = self.record(5, ["fa"], fileName: "en-fa.tzf.gz")
+        library.update(records: [telegramPackV2, telegramPersian])
+        XCTAssertTrue(library.isDownloaded(telegramPersian))
+        XCTAssertFalse(library.isDownloaded(telegramPackV2))
+        XCTAssertEqual(library.localURL(for: telegramPersian), owpengramPersianURL)
+        library.downloadUpdates()
+        fetcher.finish(4, content: Data("telegram v2".utf8))
+        waitFor { library.isDownloaded(telegramPackV2) && !FileManager.default.fileExists(atPath: telegramURL.path) }
+        XCTAssertEqual(fetcher.callCount, 4)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: owpengramPersianURL.path))
+        let fourth = self.ensure(library, [telegramPersian])
+        waitFor { self.currentCompletions == [true, true, true, true] }
+        XCTAssertEqual(fetcher.callCount, 4)
+
+        // After a relaunch the files keep their servers: OwpenGram's newer Persian replaces only OwpenGram's file.
+        let relaunched = self.library(fetcher, stallTimeout: 60.0)
+        let owpengramPersianV2 = self.record(106, ["fa"], fileName: "en-fa.tzf.gz")
+        relaunched.update(records: [owpengramPack, owpengramPersianV2], scope: owpengram)
+        XCTAssertTrue(relaunched.isDownloaded(owpengramPack))
+        XCTAssertFalse(relaunched.isDownloaded(owpengramPersianV2))
+        relaunched.downloadUpdates()
+        fetcher.finish(106, content: Data("owpengram fa v2".utf8))
+        waitFor { relaunched.isDownloaded(owpengramPersianV2) && !FileManager.default.fileExists(atPath: owpengramPersianURL.path) }
+        XCTAssertEqual(fetcher.callCount, 5)
+        XCTAssertNotNil(relaunched.localURL(for: telegramPackV2))
+        XCTAssertEqual(self.files(), ["106-en-fa.tzf", "20-id.tzf", "4-en-ru-uk.tzf", "manifest.json"])
+        withExtendedLifetime((first, second, explicit, third, fourth)) {
+        }
+    }
 }

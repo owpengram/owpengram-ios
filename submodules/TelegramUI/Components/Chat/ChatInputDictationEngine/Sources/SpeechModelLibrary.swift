@@ -75,6 +75,10 @@ public final class SpeechModelRequest {
 /// - A record whose line (its languages) an older file serves counts as present: its own file downloads in the
 ///   background when `allowsUpdates` says so (the app: Wi-Fi with auto-download on), and replaces the older one once
 ///   in; `downloadUpdates()` starts every such download that is allowed.
+/// - OwpenGram: each downloaded file remembers the server whose list installed it (`update(records:scope:)`'s scope,
+///   "" Telegram's and every file from before). A file is updated, replaced or pruned only while its own server's list
+///   is the current one; under another server's list it serves its line as installed (counted as downloaded, no update,
+///   no download of that line), so two servers' lists don't swap each other's files.
 ///
 /// Any queue; the state is on a queue of its own, the callbacks on `callbackQueue`.
 public final class SpeechModelLibrary {
@@ -83,11 +87,17 @@ public final class SpeechModelLibrary {
         /// The codes each downloaded file named when it loaded (`noteLanguages`), by document id. Optional: a manifest
         /// written before has none (and an older build reading this one ignores it).
         var fileLanguages: [String: [String]]?
+        /// OwpenGram: the server whose list installed each downloaded file (`OwpengramServers.scopeKey`), by document
+        /// id; only other servers' are written, so a missing entry (and a manifest from before) is Telegram's, "".
+        /// Optional: an older manifest has none, and an older build reading this one ignores it.
+        var fileScopes: [String: String]?
     }
 
     private final class Download {
         let record: SpeechModelRecord
         let token: Int
+        /// OwpenGram: the scope of the list it was started for; the file lands as that server's.
+        let scope: String
         /// The fetcher that runs it: told to drop its copy, whichever fetcher is bound by then.
         var fetcher: SpeechModelFetching?
         var cancelFetch: (() -> Void)?
@@ -98,9 +108,10 @@ public final class SpeechModelLibrary {
         var stallTimer: DispatchWorkItem?
         var loggedQuarter = 0
 
-        init(record: SpeechModelRecord, token: Int, keep: Bool) {
+        init(record: SpeechModelRecord, token: Int, scope: String, keep: Bool) {
             self.record = record
             self.token = token
+            self.scope = scope
             self.keep = keep
         }
     }
@@ -137,6 +148,8 @@ public final class SpeechModelLibrary {
     /// folder is touched or rewritten until it can.
     private var isManifestLoaded = false
     private var records: [SpeechModelRecord] = []
+    /// OwpenGram: the server of `records` ("" Telegram).
+    private var scopeValue: String = ""
     private var fetcherValue: SpeechModelFetching?
     private var downloadFailedValue: ((SpeechModelRecord) -> Void)?
     private var downloads: [Int64: Download] = [:]
@@ -240,7 +253,8 @@ public final class SpeechModelLibrary {
             // Of every line only its newest record (a pack's, tinylid's, the VAD's): two of one line replaced each other.
             let catalog = self.currentCatalog()
             let newest = Set(catalog.packs.map(\.documentId) + [catalog.languageIdentifier, catalog.voiceActivity].compactMap { $0?.documentId })
-            for record in self.records where newest.contains(record.documentId) && self.ownFile(record) == nil && self.servingFile(record) != nil {
+            // OwpenGram: not a line another server's file serves (it is used as installed).
+            for record in self.records where newest.contains(record.documentId) && self.ownFile(record) == nil && self.servingFile(record) != nil && self.otherScopeFile(record) == nil {
                 guard allowed || record.isLanguageIdentifier else {
                     continue
                 }
@@ -265,10 +279,11 @@ public final class SpeechModelLibrary {
         }
     }
 
-    /// The current account's list.
-    public func update(records: [SpeechModelRecord]) {
+    /// The current account's list, and (OwpenGram) its server's scope: `OwpengramServers.scopeKey`, "" Telegram.
+    public func update(records: [SpeechModelRecord], scope: String = "") {
         self.queue.sync {
             self.records = records
+            self.scopeValue = scope
             self.refreshCatalog()
         }
     }
@@ -320,7 +335,8 @@ public final class SpeechModelLibrary {
     public func isDownloaded(_ record: SpeechModelRecord) -> Bool {
         return self.queue.sync {
             self.loadManifestIfNeeded()
-            return self.ownFile(record) != nil
+            // OwpenGram: a line another server's file serves counts as downloaded: no update offered from this list.
+            return self.ownFile(record) != nil || self.otherScopeFile(record) != nil
         }
     }
 
@@ -340,6 +356,11 @@ public final class SpeechModelLibrary {
             var awaited: [SpeechModelRecord] = []
             for record in records {
                 if self.ownFile(record) != nil {
+                    continue
+                }
+                // OwpenGram: another server's file of the line serves it as installed, even for an explicit action.
+                if let other = self.otherScopeFile(record) {
+                    self.log?("models: \(record.fileName) served by \(other.lastPathComponent), another server's file")
                     continue
                 }
                 // `updatingOlder` (a language checked in Speech to Text, an explicit action): the newest file is
@@ -477,6 +498,10 @@ public final class SpeechModelLibrary {
             let listedHere = Set(catalog.records.map(\.documentId))
             let gone = self.manifest.downloaded.filter { record in
                 if self.downloads[record.documentId] != nil {
+                    return false
+                }
+                // OwpenGram: another server's file stays whatever this list says; its own server's list decides it.
+                if self.scope(of: record) != self.scopeValue {
                     return false
                 }
                 if record.pack == nil {
@@ -626,7 +651,7 @@ public final class SpeechModelLibrary {
             return nil
         }
         self.nextId += 1
-        let download = Download(record: record, token: self.nextId, keep: keep)
+        let download = Download(record: record, token: self.nextId, scope: self.scopeValue, keep: keep)
         download.fetcher = fetcher
         self.downloads[record.documentId] = download
         let token = download.token
@@ -737,14 +762,25 @@ public final class SpeechModelLibrary {
         }
         let size = (try? FileManager.default.attributesOfItem(atPath: self.fileURL(record).path)[.size] as? Int) ?? 0
         self.log?("models: \(record.fileName) unzipped, \(record.size) → \(size) bytes in \(DictationModelStore.milliseconds(since: start)) ms")
-        // An older file of the same line goes now that this one is in.
-        let older = self.manifest.downloaded.filter { $0.line == record.line && $0.documentId != record.documentId }
+        // An older file of the same line goes now that this one is in. OwpenGram: only one the same server installed;
+        // another server's file of the line stays, for its own list.
+        let older = self.manifest.downloaded.filter { $0.line == record.line && $0.documentId != record.documentId && self.scope(of: $0) == download.scope }
         for previous in older {
             self.log?("models: \(previous.fileName) (\(previous.documentId)) replaced by \(record.documentId)")
             self.removeFile(previous)
         }
-        self.manifest.downloaded.removeAll(where: { $0.documentId == record.documentId || $0.line == record.line })
+        // (The ids first: the closure mustn't read `self.manifest` while `removeAll` mutates it.)
+        let replacedIds = Set(older.map(\.documentId))
+        self.manifest.downloaded.removeAll(where: { $0.documentId == record.documentId || replacedIds.contains($0.documentId) })
         self.manifest.downloaded.append(record)
+        // OwpenGram: whose file it is; Telegram's is no entry, so a Telegram-only manifest stays as it was.
+        var scopes = self.manifest.fileScopes ?? [:]
+        if download.scope.isEmpty {
+            scopes.removeValue(forKey: String(record.documentId))
+        } else {
+            scopes[String(record.documentId)] = download.scope
+        }
+        self.manifest.fileScopes = scopes.isEmpty ? nil : scopes
         self.failedUpdates.removeValue(forKey: record.documentId)
         self.saveManifest()
         self.refreshCatalog()
@@ -826,12 +862,46 @@ public final class SpeechModelLibrary {
         if let own = self.ownFile(record) {
             return own
         }
+        // OwpenGram: this list's server's file of the line first, else another server's.
+        var other: URL?
         for previous in self.manifest.downloaded where previous.line == record.line {
             if let url = self.ownFile(previous) {
-                return url
+                if self.scope(of: previous) == self.scopeValue {
+                    return url
+                }
+                if other == nil {
+                    other = url
+                }
             }
         }
-        return nil
+        return other
+    }
+
+    /// OwpenGram: the server that installed a downloaded file ("" Telegram, and any file from before scopes).
+    private func scope(of record: SpeechModelRecord) -> String {
+        return self.manifest.fileScopes?[String(record.documentId)] ?? ""
+    }
+
+    /// OwpenGram: the file serving `record`'s line when another server installed it and this list's server has no file
+    /// of the line: used as installed, never updated or replaced from this list (two servers' lists would swap it back
+    /// and forth). Nil when `record`'s own file is here, or the line has no file (it downloads as usual).
+    private func otherScopeFile(_ record: SpeechModelRecord) -> URL? {
+        if self.ownFile(record) != nil {
+            return nil
+        }
+        var other: URL?
+        for previous in self.manifest.downloaded where previous.line == record.line {
+            guard let url = self.ownFile(previous) else {
+                continue
+            }
+            if self.scope(of: previous) == self.scopeValue {
+                return nil
+            }
+            if other == nil {
+                other = url
+            }
+        }
+        return other
     }
 
     private func removeFile(_ record: SpeechModelRecord) {
@@ -880,6 +950,12 @@ public final class SpeechModelLibrary {
         if let languages = self.manifest.fileLanguages {
             let present = Set(self.manifest.downloaded.map { String($0.documentId) })
             self.manifest.fileLanguages = languages.filter { present.contains($0.key) }
+        }
+        // OwpenGram: and its server.
+        if let scopes = self.manifest.fileScopes {
+            let present = Set(self.manifest.downloaded.map { String($0.documentId) })
+            let kept = scopes.filter { present.contains($0.key) }
+            self.manifest.fileScopes = kept.isEmpty ? nil : kept
         }
         // Never over a manifest that couldn't be read.
         guard self.isManifestLoaded, let data = try? JSONEncoder().encode(self.manifest) else {

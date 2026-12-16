@@ -56,6 +56,14 @@ overturned. The app side is `ChatInputDictation` (`ChatInputDictationSession`, `
   unlisted model; a file serving a listed line is kept whatever every account's `lines` say (they can lag); an older
   file of a listed line serves until the newest is in. For routing, "downloaded" is "a file serves it", the newest or
   an older one (`library.localURL(for:)`; `isDownloaded` is the newest only).
+- **OwpenGram: each file is its server's.** The library is device-wide, but each account's server lists its own
+  documents for the same lines. `bind` passes the chosen account's `OwpengramServers.scopeKey` ("" Telegram) with its
+  list (`update(records:scope:)`); a downloaded file records the scope it was downloaded under (the manifest's
+  `fileScopes`, written only for non-Telegram servers, so a missing entry or an older manifest is Telegram's). Under
+  another server's list such a file serves its line as installed: `isDownloaded` true, no update, no download of the
+  line even from Speech to Text, and `prune` keeps it; only its own server's list updates, replaces or prunes it. A
+  line no file serves downloads through the current list. Telegram-only devices behave as before
+  (`SpeechModelLibraryTests.testAnotherServersFileServesAsInstalled`).
 - **The gate** (§2.1): the `speech_to_text` app config key (`SpeechToTextGate`: `enabled`, absent too; `premium`;
   `disabled` or any other value) and a list with tinylid, the VAD and at least one tinyasr model
   (`SpeechModelCatalog.offersSpeech`). Closed: no dictation (`canDictate`), no local transcription

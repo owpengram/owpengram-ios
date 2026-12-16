@@ -260,12 +260,14 @@ public enum ChatInputDictationModels {
             return (chosen, contexts.filter { !$0.account.testingEnvironment })
         }
         let lists = production
-        |> mapToSignal { chosen, accounts -> Signal<(TelegramEngine?, CachedTranscriptionModels?, [CachedTranscriptionModels?]), NoError> in
+        |> mapToSignal { chosen, accounts -> Signal<(TelegramEngine?, String, CachedTranscriptionModels?, [CachedTranscriptionModels?]), NoError> in
             let chosenList: Signal<CachedTranscriptionModels?, NoError> = chosen.map { $0.engine.messages.cachedTranscriptionModels() } ?? .single(nil)
             let all: Signal<[CachedTranscriptionModels?], NoError> = accounts.isEmpty ? .single([]) : combineLatest(accounts.map { $0.engine.messages.cachedTranscriptionModels() })
+            // OwpenGram: the chosen account's server ("" Telegram): the library keeps each server's files apart.
+            let scope: String = chosen.map { OwpengramServers.scopeKey(accountBasePath: $0.account.basePath) } ?? ""
             return combineLatest(chosenList, all)
             |> map { chosenList, all in
-                return (chosen?.engine, chosenList, all)
+                return (chosen?.engine, scope, chosenList, all)
             }
         }
         |> deliverOnMainQueue
@@ -298,11 +300,11 @@ public enum ChatInputDictationModels {
                 ChatInputDictationModels.library.downloadUpdates()
             }
         })
-        ChatInputDictationModels.bindDisposable = lists.startStrict(next: { engine, list, all in
+        ChatInputDictationModels.bindDisposable = lists.startStrict(next: { engine, scope, list, all in
             let library = ChatInputDictationModels.library
             let models = list?.models ?? []
             let records = models.map(ChatInputDictationModels.record)
-            library.update(records: records)
+            library.update(records: records, scope: scope)
             var files: [Int64: TelegramMediaFile] = [:]
             for model in models {
                 let file = model.file._parse()

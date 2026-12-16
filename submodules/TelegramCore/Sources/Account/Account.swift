@@ -160,7 +160,7 @@ public class UnauthorizedAccount {
                         transaction.setState(state)
                         return accountManager.transaction { [weak self] transaction -> SendAuthorizationCodeResult in
                             if let self {
-                                switchToAuthorizedAccount(transaction: transaction, account: self, isSupportUser: isSupportUser)
+                                switchToAuthorizedAccount(transaction: transaction, account: self, isSupportUser: isSupportUser, peerId: user.id)
                             }
                             return .loggedIn
                         }

@@ -15,7 +15,20 @@ public enum AuthorizationCodeRequestError {
     case appOutdated
 }
 
-func switchToAuthorizedAccount(transaction: AccountManagerModifier<TelegramAccountManagerTypes>, account: UnauthorizedAccount, isSupportUser: Bool) {
+func switchToAuthorizedAccount(transaction: AccountManagerModifier<TelegramAccountManagerTypes>, account: UnauthorizedAccount, isSupportUser: Bool, peerId: PeerId) {
+    // OwpenGram: signing in to an account this app already has (same user on the same server and environment, e.g.
+    // by email when it was added by phone) switches to that account instead of adding it a second time. Stock
+    // Telegram only catches this before sending the code, by phone number, which an email sign-in doesn't match.
+    if let existingId = owpengramExistingAccountId(transaction: transaction, account: account, peerId: peerId) {
+        transaction.setCurrentId(existingId)
+        transaction.removeAuth()
+        // The new session isn't needed; best effort, the unauthorized account is being torn down.
+        let _ = (account.network.request(Api.functions.auth.logOut())
+        |> `catch` { _ -> Signal<Api.auth.LoggedOut, NoError> in
+            return .complete()
+        }).startStandalone()
+        return
+    }
     let nextSortOrder = (transaction.getRecords().map({ record -> Int32 in
         for attribute in record.attributes {
             if case let .sortOrder(sortOrder) = attribute {
@@ -36,6 +49,35 @@ func switchToAuthorizedAccount(transaction: AccountManagerModifier<TelegramAccou
     })
     transaction.setCurrentId(account.id)
     transaction.removeAuth()
+}
+
+private func owpengramExistingAccountId(transaction: AccountManagerModifier<TelegramAccountManagerTypes>, account: UnauthorizedAccount, peerId: PeerId) -> AccountRecordId? {
+    let scope = OwpengramServers.scopeKey(accountBasePath: account.basePath)
+    let environment: AccountEnvironment = account.testingEnvironment ? .test : .production
+    for record in transaction.getRecords() where record.id != account.id {
+        var recordPeerId: Int64?
+        var recordEnvironment: AccountEnvironment = .production
+        var loggedOut = false
+        for attribute in record.attributes {
+            switch attribute {
+            case let .backupData(backupData):
+                recordPeerId = backupData.data?.peerId
+            case let .environment(value):
+                recordEnvironment = value.environment
+            case .loggedOut:
+                loggedOut = true
+            default:
+                break
+            }
+        }
+        guard !loggedOut, recordEnvironment == environment, recordPeerId == peerId.toInt64() else {
+            continue
+        }
+        if (OwpengramServers.server(rootPath: account.rootPath, id: record.id)?.scopeKey ?? "") == scope {
+            return record.id
+        }
+    }
+    return nil
 }
 
 private struct Regex {
@@ -385,7 +427,7 @@ public func sendAuthorizationCode(accountManager: AccountManager<TelegramAccount
                                 transaction.setNoticeEntry(key: value.0, value: value.1)
                             }
                             return accountManager.transaction { transaction -> SendAuthorizationCodeResult in
-                                switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                                switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
                                 return .loggedIn
                             }
                             |> castError(AuthorizationCodeRequestError.self)
@@ -1111,7 +1153,7 @@ public func authorizeWithCode(accountManager: AccountManager<TelegramAccountMana
                                             transaction.setNoticeEntry(key: value.0, value: value.1)
                                         }
                                         return accountManager.transaction { transaction -> AuthorizeWithCodeResult in
-                                            switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                                            switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
                                             return .loggedIn
                                         }
                                     case let .authorizationSignUpRequired(authorizationSignUpRequiredData):
@@ -1182,7 +1224,7 @@ public func authorizeWithPassword(accountManager: AccountManager<TelegramAccount
                 transaction.setState(state)
                 
                 return accountManager.transaction { transaction -> Void in
-                    switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                    switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
                 }
             case .authorizationSignUpRequired:
                 return .complete()
@@ -1310,7 +1352,7 @@ public func authorizeWithPasskey(accountManager: AccountManager<TelegramAccountM
                         transaction.setNoticeEntry(key: value.0, value: value.1)
                     }
                     return accountManager.transaction { transaction -> AuthorizeWithPasskeyResult in
-                        switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                        switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
                         return AuthorizeWithPasskeyResult(updatedAccount: account)
                     }
                     |> castError(AuthorizationCodeVerificationError.self)
@@ -1375,7 +1417,7 @@ public func loginWithRecoveredAccountData(accountManager: AccountManager<Telegra
             initializedAppSettingsAfterLogin(transaction: transaction, appVersion: account.networkArguments.appVersion, syncContacts: syncContacts)
             transaction.setState(state)
             return accountManager.transaction { transaction -> Void in
-                switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
             }
         case .authorizationSignUpRequired:
             return .complete()
@@ -1541,7 +1583,7 @@ public func signUpWithName(accountManager: AccountManager<TelegramAccountManager
                     |> castError(SignUpError.self)
 
                     let switchedAccounts = accountManager.transaction { transaction -> Void in
-                        switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser)
+                        switchToAuthorizedAccount(transaction: transaction, account: account, isSupportUser: isSupportUser, peerId: user.id)
                     }
                     |> castError(SignUpError.self)
                     

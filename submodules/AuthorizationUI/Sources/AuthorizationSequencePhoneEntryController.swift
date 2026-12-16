@@ -36,12 +36,11 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     
     private var currentData: (Int32, String?, String)?
 
-    // OwpenGram: email sign-in, shown first when the server advertises it (help.getAppConfig
-    // `email_signup_enabled`, like desktop and Android).
-    private let owpengramEmailSignupDisposable = MetaDisposable()
+    // OwpenGram: email sign-in. AuthorizationSequenceController asks the server (help.getAppConfig
+    // `email_signup_enabled`) before the first login screen and, when it is on, puts the email screen over this one.
     private var owpengramEmailSignupEnabled = false
-    private var owpengramEmailEntryShown = false
-    private var owpengramDidAppear = false
+    /// Set by AuthorizationSequenceController: the Email button goes back to the flow's email screen.
+    var owpengramShowEmail: (() -> Void)?
         
     var codeNode: ASDisplayNode {
         return self.controllerNode.codeNode
@@ -105,29 +104,7 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
             self.navigationItem.leftBarButtonItem = UIBarButtonItem(backButtonAppearanceWithTitle: presentationData.strings.Common_Back, target: self, action: #selector(self.cancelPressed))
         }
 
-        // OwpenGram: a self-hosted server that has email sign-in enabled opens the email screen first; the
-        // phone number stays one Back away. The Email button is only shown when the server allows it.
-        if let account, OwpengramServers.server(accountBasePath: account.basePath) != nil {
-            self.owpengramEmailSignupDisposable.set((requestAppConfiguration(network: account.network, hash: 0)
-            |> map { result -> Bool in
-                if case let .updated(data, _) = result, let enabled = data["email_signup_enabled"] as? Bool {
-                    return enabled
-                }
-                return false
-            }
-            |> `catch` { _ -> Signal<Bool, NoError> in
-                return .single(false)
-            }
-            |> deliverOnMainQueue).startStrict(next: { [weak self] enabled in
-                guard let self, enabled else {
-                    return
-                }
-                self.owpengramEmailSignupEnabled = true
-                self.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed))
-                self.owpengramShowEmailEntryIfNeeded()
-            }))
-        }
-        
+
         if let countriesConfiguration {
             AuthorizationSequenceCountrySelectionController.setupCountryCodes(countries: countriesConfiguration.countries, codesByPrefix: countriesConfiguration.countriesByPrefix)
         }
@@ -139,21 +116,28 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     
     deinit {
         self.termsDisposable.dispose()
-        self.owpengramEmailSignupDisposable.dispose()
     }
 
-    private func owpengramShowEmailEntryIfNeeded() {
-        guard self.owpengramEmailSignupEnabled, self.owpengramDidAppear, !self.owpengramEmailEntryShown, !self.inProgress else {
+    /// The server signs in by email: phone entry gets an Email button, back to the email screen.
+    func owpengramSetEmailSignupEnabled(_ enabled: Bool) {
+        if self.owpengramEmailSignupEnabled == enabled {
             return
         }
-        guard let navigationController = self.navigationController as? NavigationController, navigationController.topViewController === self else {
-            return
-        }
-        if let currentData = self.currentData, !currentData.2.isEmpty {
-            return
-        }
-        self.owpengramEmailEntryShown = true
-        self.owpengramEmailPressed()
+        self.owpengramEmailSignupEnabled = enabled
+        self.navigationItem.rightBarButtonItem = enabled ? UIBarButtonItem(title: "Email", style: .plain, target: self, action: #selector(self.owpengramEmailPressed)) : nil
+    }
+
+    /// The email screen that signs in through this phone entry. As the first login screen (`asRoot`) its Back leaves
+    /// the flow as phone entry's does, and it offers the phone number with a warning (`phoneFallback`).
+    func owpengramEmailController(initialEmail: String, asRoot: Bool, phoneFallback: (() -> Void)?) -> ViewController {
+        return owpengramEmailEntryController(sharedContext: self.sharedContext, initialEmail: initialEmail, back: asRoot ? { [weak self] in
+            self?.back()
+        } : nil, backIsClose: !self.otherAccountPhoneNumbers.1.isEmpty, phoneFallback: phoneFallback, completion: { [weak self] number in
+            guard let self else {
+                return
+            }
+            self.loginWithNumber?(number, self.controllerNode.syncContacts)
+        })
     }
     
     @objc private func cancelPressed() {
@@ -161,13 +145,11 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     }
     
     @objc private func owpengramEmailPressed() {
-        let controller = owpengramEmailEntryController(sharedContext: self.sharedContext, completion: { [weak self] number in
-            guard let self else {
-                return
-            }
-            self.loginWithNumber?(number, self.controllerNode.syncContacts)
-        })
-        (self.navigationController as? NavigationController)?.pushViewController(controller)
+        if let owpengramShowEmail = self.owpengramShowEmail {
+            owpengramShowEmail()
+            return
+        }
+        (self.navigationController as? NavigationController)?.pushViewController(self.owpengramEmailController(initialEmail: "", asRoot: false, phoneFallback: nil))
     }
     
     func updateNavigationItems() {
@@ -405,8 +387,6 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         if !self.animatingIn {
             self.controllerNode.activateInput()
         }
-        self.owpengramDidAppear = true
-        self.owpengramShowEmailEntryIfNeeded()
     }
     
     override public func viewWillDisappear(_ animated: Bool) {

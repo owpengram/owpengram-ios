@@ -74,6 +74,141 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     private var owpengramHasServer: Bool {
         return OwpengramServers.hasBinding(accountBasePath: self.account.basePath)
     }
+
+    // OwpenGram: whether the picked server signs in by email (help.getAppConfig `email_signup_enabled`). It is asked
+    // before the first login screen, so that screen is the right one at once: the email screen, with the phone number
+    // behind a warning, or phone entry (Android `ServerSelectFragment.checkEmailSignupAndGoToLogin`). The last answer
+    // per server is kept, so a known server doesn't wait. nil = not known yet: the connecting screen is shown.
+    private var owpengramEmailSignup: Bool?
+    private let owpengramEmailSignupDisposable = MetaDisposable()
+    private var owpengramLastState: InnerState?
+    private var owpengramAwaitingEmailSignup = false
+    private var owpengramPhoneFallbackChosen = false
+    private var owpengramNextSetWithoutAnimation = false
+    private weak var owpengramConnecting: ViewController?
+    private weak var owpengramEmailEntry: ViewController?
+
+    private var owpengramSelfHostedServer: OwpengramServer? {
+        guard let server = OwpengramServers.server(accountBasePath: self.account.basePath), !server.isTelegram else {
+            return nil
+        }
+        return server
+    }
+
+    private func owpengramStartEmailSignupCheck() {
+        guard let server = self.owpengramSelfHostedServer else {
+            return
+        }
+        let cacheKey = "owpengram.emailSignup.\(server.host):\(server.port)"
+        if UserDefaults.standard.object(forKey: cacheKey) != nil {
+            self.owpengramEmailSignup = UserDefaults.standard.bool(forKey: cacheKey)
+        }
+        self.owpengramEmailSignupDisposable.set((requestAppConfiguration(network: self.account.network, hash: 0)
+        |> map { result -> Bool? in
+            if case let .updated(data, _) = result {
+                return (data["email_signup_enabled"] as? Bool) ?? false
+            }
+            return nil
+        }
+        |> `catch` { _ -> Signal<Bool?, NoError> in
+            return .single(nil)
+        }
+        |> timeout(8.0, queue: .mainQueue(), alternate: .single(nil))
+        |> deliverOnMainQueue).startStrict(next: { [weak self] enabled in
+            guard let self else {
+                return
+            }
+            if let enabled {
+                UserDefaults.standard.set(enabled, forKey: cacheKey)
+            }
+            let resolved = enabled ?? self.owpengramEmailSignup ?? false
+            if self.owpengramEmailSignup == resolved && !self.owpengramAwaitingEmailSignup {
+                return
+            }
+            self.owpengramEmailSignup = resolved
+            if self.owpengramAwaitingEmailSignup {
+                self.owpengramAwaitingEmailSignup = false
+                if let state = self.owpengramLastState {
+                    // The connecting screen is replaced in place, not slid away.
+                    self.owpengramNextSetWithoutAnimation = true
+                    self.updateState(state: state)
+                    self.owpengramNextSetWithoutAnimation = false
+                }
+            } else {
+                for controller in self.viewControllers {
+                    if let controller = controller as? AuthorizationSequencePhoneEntryController {
+                        controller.owpengramSetEmailSignupEnabled(resolved)
+                    }
+                }
+            }
+        }))
+    }
+
+    /// Phone entry and, when the server signs in by email, the email screen over it; while that isn't known yet, the
+    /// connecting screen alone.
+    private func owpengramPhoneEntryStack(countryCode: Int32, number: String, splashController: AuthorizationSequenceSplashController?) -> [ViewController] {
+        if self.owpengramSelfHostedServer != nil && self.owpengramEmailSignup == nil {
+            self.owpengramAwaitingEmailSignup = true
+            if let current = self.owpengramConnecting {
+                return [current]
+            }
+            let controller = owpengramConnectingController(sharedContext: self.sharedContext, back: { [weak self] in
+                self?.owpengramLeavePhoneEntry()
+            }, backIsClose: !self.otherAccountPhoneNumbers.1.isEmpty)
+            self.owpengramConnecting = controller
+            return [controller]
+        }
+        let phone = self.phoneEntryController(countryCode: countryCode, number: number, splashController: splashController)
+        guard self.owpengramEmailSignup == true else {
+            return [phone]
+        }
+        phone.owpengramSetEmailSignupEnabled(true)
+        phone.owpengramShowEmail = { [weak self, weak phone] in
+            guard let self, let phone else {
+                return
+            }
+            self.owpengramPhoneFallbackChosen = false
+            if let email = self.owpengramPhoneEntryStack(countryCode: countryCode, number: "", splashController: nil).last, email !== phone {
+                self.pushViewController(email)
+            }
+        }
+        let email = OwpengramServers.decodeEmailSignupPhone(number) ?? OwpengramServers.decodeEmailSignupPhone("\(countryCode)\(number)")
+        if self.owpengramPhoneFallbackChosen || (!number.isEmpty && email == nil) {
+            return [phone]
+        }
+        if let current = self.owpengramEmailEntry {
+            return [phone, current]
+        }
+        let controller = phone.owpengramEmailController(initialEmail: email ?? "", asRoot: true, phoneFallback: { [weak self] in
+            guard let self else {
+                return
+            }
+            self.owpengramPhoneFallbackChosen = true
+            self.owpengramEmailEntry?.attemptNavigation = { _ in
+                return true
+            }
+            let _ = self.popViewController(animated: true)
+        })
+        // The phone number is behind the warning only, not a swipe away.
+        controller.attemptNavigation = { _ in
+            return false
+        }
+        self.owpengramEmailEntry = controller
+        return [phone, controller]
+    }
+
+    /// Back on the first login screen: "Add Account" is cancelled, the first account goes back to the server picker.
+    private func owpengramLeavePhoneEntry() {
+        if !self.otherAccountPhoneNumbers.1.isEmpty {
+            let _ = (self.sharedContext.accountManager.transaction { transaction -> Void in
+                transaction.removeAuth()
+            }).startStandalone()
+        } else {
+            OwpengramServers.clearBinding(accountBasePath: self.account.basePath)
+            self.owpengramReopenServerPicker = true
+            let _ = self.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: self.account.testingEnvironment, masterDatacenterId: self.account.masterDatacenterId, contents: .empty)).startStandalone()
+        }
+    }
     
     private func owpengramServerPickerController(isRoot: Bool) -> ViewController {
         if let current = self.owpengramServerPicker {
@@ -133,6 +268,8 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         
         self.inAppPurchaseManager = InAppPurchaseManager(engine: .unauthorized(self.engine))
         
+        self.owpengramStartEmailSignupCheck()
+        
         self.stateDisposable = (self.engine.auth.state()
         |> map { state -> InnerState in
             if case .authorized = state {
@@ -169,6 +306,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
         self.stateDisposable?.dispose()
         self.actionDisposable.dispose()
         self.applicationStateDisposable?.dispose()
+        self.owpengramEmailSignupDisposable.dispose()
     }
     
     override public func loadView() {
@@ -225,18 +363,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
             controller = AuthorizationSequencePhoneEntryController(sharedContext: self.sharedContext, account: self.account, apiId: self.apiId, apiHash: self.apiHash, isTestingEnvironment: self.account.testingEnvironment, otherAccountPhoneNumbers: self.otherAccountPhoneNumbers, network: self.account.network, presentationData: self.presentationData, openUrl: { [weak self] url in
                 self?.openUrl(url)
             }, back: { [weak self] in
-                guard let strongSelf = self else {
-                    return
-                }
-                if !strongSelf.otherAccountPhoneNumbers.1.isEmpty {
-                    let _ = (strongSelf.sharedContext.accountManager.transaction { transaction -> Void in
-                        transaction.removeAuth()
-                    }).startStandalone()
-                } else {
-                    OwpengramServers.clearBinding(accountBasePath: strongSelf.account.basePath)
-                    strongSelf.owpengramReopenServerPicker = true
-                    let _ = strongSelf.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: strongSelf.account.testingEnvironment, masterDatacenterId: strongSelf.account.masterDatacenterId, contents: .empty)).startStandalone()
-                }
+                self?.owpengramLeavePhoneEntry()
             })
             if let splashController = splashController {
                 controller.animateWithSplashController(splashController)
@@ -1328,6 +1455,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     }
     
     private func updateState(state: InnerState) {
+        self.owpengramLastState = state
         switch state {
         case .authorized:
             self.authorizationCompleted()
@@ -1353,7 +1481,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                                 controllers.append(self.owpengramServerPickerController(isRoot: false))
                             }
                         } else {
-                            controllers.append(self.phoneEntryController(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
+                            controllers.append(contentsOf: self.owpengramPhoneEntryStack(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
                         }
                         self.setViewControllers(controllers, animated: !self.viewControllers.isEmpty)
                     }
@@ -1374,14 +1502,14 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         previousSplashController = nil
                     }
                 
-                    controllers.append(self.phoneEntryController(countryCode: countryCode, number: number, splashController: previousSplashController))
+                    controllers.append(contentsOf: self.owpengramPhoneEntryStack(countryCode: countryCode, number: number, splashController: previousSplashController))
                     self.setViewControllers(controllers, animated: !self.viewControllers.isEmpty && (previousSplashController == nil || self.viewControllers.count > 2))
                 case let .confirmationCodeEntry(number, type, phoneCodeHash, timeout, nextType, _, previousCodeEntry, usePrevious):
                     var controllers: [ViewController] = []
                     if !self.otherAccountPhoneNumbers.1.isEmpty {
                         controllers.append(self.splashController())
                     }
-                    controllers.append(self.phoneEntryController(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
+                    controllers.append(contentsOf: self.owpengramPhoneEntryStack(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
                 
                     var isGoingBack = false
                     if case let .emailSetupRequired(appleSignInAllowed) = type {
@@ -1458,7 +1586,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
     
     override public func setViewControllers(_ viewControllers: [UIViewController], animated: Bool) {
         let wasEmpty = self.viewControllers.isEmpty
-        super.setViewControllers(viewControllers, animated: animated)
+        super.setViewControllers(viewControllers, animated: animated && !self.owpengramNextSetWithoutAnimation)
         if wasEmpty {
             if self.topViewController is AuthorizationSequenceSplashController {
             } else {

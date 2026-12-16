@@ -39,6 +39,8 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     // OwpenGram: email sign-in. AuthorizationSequenceController asks the server (help.getAppConfig
     // `email_signup_enabled`) before the first login screen and, when it is on, puts the email screen over this one.
     private var owpengramEmailSignupEnabled = false
+    // The email screen sends through this controller: it shows the same progress.
+    private let owpengramInProgress = ValuePromise<Bool>(false, ignoreRepeated: true)
     /// Set by AuthorizationSequenceController: the Email button goes back to the flow's email screen.
     var owpengramShowEmail: (() -> Void)?
         
@@ -59,6 +61,7 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
             self.updateNavigationItems()
             self.controllerNode.inProgress = self.inProgress
             self.confirmationController?.inProgress = self.inProgress
+            self.owpengramInProgress.set(self.inProgress)
         }
     }
     public var loginWithNumber: ((String, Bool) -> Void)?
@@ -132,7 +135,7 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     func owpengramEmailController(initialEmail: String, asRoot: Bool, phoneFallback: (() -> Void)?) -> ViewController {
         return owpengramEmailEntryController(sharedContext: self.sharedContext, initialEmail: initialEmail, back: asRoot ? { [weak self] in
             self?.back()
-        } : nil, backIsClose: !self.otherAccountPhoneNumbers.1.isEmpty, phoneFallback: phoneFallback, completion: { [weak self] number in
+        } : nil, backIsClose: !self.otherAccountPhoneNumbers.1.isEmpty, inProgress: self.owpengramInProgress.get(), phoneFallback: phoneFallback, completion: { [weak self] number in
             guard let self else {
                 return
             }

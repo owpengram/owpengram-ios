@@ -26,19 +26,19 @@ func owpengramServerAddress(_ server: OwpengramServer) -> String {
 }
 
 private final class OwpengramServerSelectArguments {
-    let select: (OwpengramServer) -> Void
+    let open: (OwpengramServer) -> Void
+    let join: (OwpengramServer) -> Void
     let addServer: () -> Void
 
-    init(select: @escaping (OwpengramServer) -> Void, addServer: @escaping () -> Void) {
-        self.select = select
+    init(open: @escaping (OwpengramServer) -> Void, join: @escaping (OwpengramServer) -> Void, addServer: @escaping () -> Void) {
+        self.open = open
+        self.join = join
         self.addServer = addServer
     }
 }
 
-private enum OwpengramServerSelectSection: Int32 {
-    case servers
-    case add
-}
+// Every server is a card of its own (a section each), as on Android; Add Server and the note follow.
+private let owpengramServerSelectAddSection: ItemListSectionId = 100000
 
 private enum OwpengramServerSelectEntry: ItemListNodeEntry {
     case header(String)
@@ -48,10 +48,12 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
 
     var section: ItemListSectionId {
         switch self {
-        case .header, .server:
-            return OwpengramServerSelectSection.servers.rawValue
+        case .header:
+            return 0
+        case let .server(index, _, _, _, _):
+            return index
         case .add, .info:
-            return OwpengramServerSelectSection.add.rawValue
+            return owpengramServerSelectAddSection
         }
     }
 
@@ -103,17 +105,10 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
         case let .header(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
         case let .server(_, server, icon, ping, detail):
-            let labelStyle: ItemListDisclosureLabelStyle
-            switch ping {
-            case .online:
-                labelStyle = .coloredText(owpengramOnlineColor)
-            case .offline:
-                labelStyle = .coloredText(presentationData.theme.list.itemDestructiveColor)
-            case .pending, .none:
-                labelStyle = .text
-            }
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: icon, title: server.name, label: pingLabel(ping), labelStyle: labelStyle, additionalDetailLabel: detail, sectionId: self.section, style: .blocks, action: {
-                arguments.select(server)
+            return OwpengramServerItem(presentationData: presentationData, icon: icon, title: server.name, address: detail, ping: ping, joinTitle: "Join", sectionId: self.section, open: {
+                arguments.open(server)
+            }, join: {
+                arguments.join(server)
             })
         case let .add(text):
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: text, kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
@@ -125,25 +120,14 @@ private enum OwpengramServerSelectEntry: ItemListNodeEntry {
     }
 }
 
-private func pingLabel(_ state: OwpengramPingState?) -> String {
-    switch state {
-    case let .online(ms):
-        return "● \(ms) ms"
-    case .offline:
-        return "offline"
-    case .pending, .none:
-        return "…"
-    }
-}
-
 private func owpengramServerSelectEntries(servers: [OwpengramServer], rootPath: String, pings: [String: OwpengramPingState]) -> [OwpengramServerSelectEntry] {
     var entries: [OwpengramServerSelectEntry] = []
     entries.append(.header("SERVERS"))
     for (index, server) in servers.enumerated() {
-        entries.append(.server(Int32(index), server, OwpengramServerIcons.icon(server: server, rootPath: rootPath), pings[server.id], owpengramServerAddress(server)))
+        entries.append(.server(Int32(index), server, OwpengramServerIcons.icon(server: server, rootPath: rootPath, side: OwpengramServerItemNode.iconSide), pings[server.id], owpengramServerAddress(server)))
     }
-    entries.append(.add("Add Server…"))
-    entries.append(.info("OwpenGram works with any OwpenGram server. Choose the public OwpenGram server, sign in to official Telegram, or add a server by its address."))
+    entries.append(.add("Add a Server…"))
+    entries.append(.info("Tap Join to sign in on a server, or tap the server for its details. OwpenGram works with any OwpenGram server: add one by its address."))
     return entries
 }
 
@@ -224,12 +208,14 @@ public func owpengramServerSelectController(sharedContext: SharedAccountContext,
         }
     }
 
-    let arguments = OwpengramServerSelectArguments(select: { server in
+    let arguments = OwpengramServerSelectArguments(open: { server in
         pushControllerImpl?(owpengramServerInfoController(sharedContext: sharedContext, rootPath: rootPath, server: server, connect: {
             selected(server)
         }, removed: {
             reloadPromise.set(0)
         }))
+    }, join: { server in
+        selected(server)
     }, addServer: {
         let controller = owpengramAddServerController(sharedContext: sharedContext, rootPath: rootPath, initialHost: nil, initialPort: nil, completion: { _ in
             reloadPromise.set(0)
@@ -285,6 +271,7 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
         var dcId = ""
         var rsaPublicKey = ""
         var hasIcon = false
+        var pickedIcon: UIImage?
         var nameEdited = false
         var descriptionEdited = false
         var dcIdEdited = false
@@ -317,6 +304,7 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
 
     var dismissImpl: (() -> Void)?
     var presentControllerImpl: ((ViewController) -> Void)?
+    var presentNativeImpl: ((UIViewController) -> Void)?
 
     // Fills every field the user hasn't edited from the server's answer.
     let apply: (OwpengramServers.FetchedServerInfo) -> Void = { info in
@@ -404,6 +392,14 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
         statePromise.set(0)
     }, retry: {
         fetch()
+    }, pickIcon: {
+        let picker = OwpengramIconPicker(completion: { image in
+            if let image {
+                state.pickedIcon = OwpengramServerIcons.squareIcon(image)
+                statePromise.set(0)
+            }
+        })
+        presentNativeImpl?(picker.controller)
     })
 
     let save: () -> Void = {
@@ -427,7 +423,9 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
             mainDcId: Int32(state.dcId.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
         )
         OwpengramServers.addOrUpdateCustomServer(server, rootPath: rootPath)
-        if state.hasIcon {
+        if let pickedIcon = state.pickedIcon {
+            OwpengramServerIcons.setManualIcon(pickedIcon, serverId: server.id, rootPath: rootPath)
+        } else if state.hasIcon {
             OwpengramServerIcons.refreshIcon(server: server, rootPath: rootPath, hasIcon: true, completion: { changed in
                 if changed {
                     iconUpdated?()
@@ -501,6 +499,9 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
             entries.append(.retry("Try Again"))
         }
         entries.append(.serverHeader("SERVER"))
+        let previewName = state.name.isEmpty ? state.trimmedHost : state.name
+        let preview = state.pickedIcon.map { OwpengramServerIcons.roundImage($0, size: OwpengramServerIcons.size) } ?? OwpengramServerIcons.placeholderIcon(name: previewName)
+        entries.append(.icon(preview, state.pickedIcon == nil ? "Choose Icon" : "Change Icon"))
         entries.append(.name(state.name))
         entries.append(.serverDescription(state.serverDescription))
         entries.append(.advancedHeader("ADVANCED"))
@@ -527,6 +528,16 @@ public func owpengramAddServerController(sharedContext: SharedAccountContext, ro
     presentControllerImpl = { [weak controller] c in
         controller?.present(c, in: .window(.root))
     }
+    presentNativeImpl = { [weak controller] c in
+        guard var presenter = controller?.view.window?.rootViewController else {
+            return
+        }
+        while let presented = presenter.presentedViewController {
+            presenter = presented
+        }
+        controller?.view.endEditing(true)
+        presenter.present(c, animated: true)
+    }
     if !state.trimmedHost.isEmpty {
         fetch()
     }
@@ -541,8 +552,9 @@ private final class OwpengramAddServerArguments {
     let updateDcId: (String) -> Void
     let updateRsaPublicKey: (String) -> Void
     let retry: () -> Void
+    let pickIcon: () -> Void
 
-    init(updateHost: @escaping (String) -> Void, updatePort: @escaping (String) -> Void, updateName: @escaping (String) -> Void, updateDescription: @escaping (String) -> Void, updateDcId: @escaping (String) -> Void, updateRsaPublicKey: @escaping (String) -> Void, retry: @escaping () -> Void) {
+    init(updateHost: @escaping (String) -> Void, updatePort: @escaping (String) -> Void, updateName: @escaping (String) -> Void, updateDescription: @escaping (String) -> Void, updateDcId: @escaping (String) -> Void, updateRsaPublicKey: @escaping (String) -> Void, retry: @escaping () -> Void, pickIcon: @escaping () -> Void) {
         self.updateHost = updateHost
         self.updatePort = updatePort
         self.updateName = updateName
@@ -550,6 +562,7 @@ private final class OwpengramAddServerArguments {
         self.updateDcId = updateDcId
         self.updateRsaPublicKey = updateRsaPublicKey
         self.retry = retry
+        self.pickIcon = pickIcon
     }
 }
 
@@ -571,6 +584,7 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
     case addressInfo(String, ItemListActivityTextItem.TextColor, Bool)
     case retry(String)
     case serverHeader(String)
+    case icon(UIImage?, String)
     case name(String)
     case serverDescription(String)
     case advancedHeader(String)
@@ -582,7 +596,7 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
         switch self {
         case .addressHeader, .host, .port, .addressInfo, .retry:
             return 0
-        case .serverHeader, .name, .serverDescription:
+        case .serverHeader, .icon, .name, .serverDescription:
             return 1
         case .advancedHeader, .dcId, .rsaPublicKey, .advancedInfo:
             return 2
@@ -603,18 +617,20 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
             return 4
         case .serverHeader:
             return 5
-        case .name:
+        case .icon:
             return 6
-        case .serverDescription:
+        case .name:
             return 7
-        case .advancedHeader:
+        case .serverDescription:
             return 8
-        case .dcId:
+        case .advancedHeader:
             return 9
-        case .rsaPublicKey:
+        case .dcId:
             return 10
-        case .advancedInfo:
+        case .rsaPublicKey:
             return 11
+        case .advancedInfo:
+            return 12
         }
     }
 
@@ -624,6 +640,8 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
             return a == b
         case let (.addressInfo(a, colorA, activityA), .addressInfo(b, colorB, activityB)):
             return a == b && colorA == colorB && activityA == activityB
+        case let (.icon(imageA, titleA), .icon(imageB, titleB)):
+            return imageA === imageB && titleA == titleB
         default:
             return false
         }
@@ -639,11 +657,11 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
         case let .addressHeader(text), let .serverHeader(text), let .advancedHeader(text):
             return ItemListSectionHeaderItem(presentationData: presentationData, text: text, sectionId: self.section)
         case let .host(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Host"), text: text, placeholder: "server.example.org or IP", type: .regular(capitalization: false, autocorrection: false), spacing: 16.0, tag: OwpengramAddServerTag.host, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Host", textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "server.example.org or IP", type: .regular(capitalization: false, autocorrection: false), spacing: 16.0, tag: OwpengramAddServerTag.host, sectionId: self.section, textUpdated: { value in
                 arguments.updateHost(value)
             }, action: {})
         case let .port(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Port"), text: text, placeholder: "\(OwpengramServers.owpengram.port)", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Port", textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "\(OwpengramServers.owpengram.port)", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
                 arguments.updatePort(value)
             }, action: {})
         case let .addressInfo(text, color, activity):
@@ -652,8 +670,12 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: text, kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 arguments.retry()
             })
+        case let .icon(image, title):
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, icon: image, title: title, titleColor: .accent, label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
+                arguments.pickIcon()
+            })
         case let .name(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Name"), text: text, placeholder: "Server name", type: .regular(capitalization: true, autocorrection: false), spacing: 16.0, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "Name", textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "Server name", type: .regular(capitalization: true, autocorrection: false), spacing: 16.0, sectionId: self.section, textUpdated: { value in
                 arguments.updateName(value)
             }, action: {})
         case let .serverDescription(text):
@@ -661,7 +683,7 @@ private enum OwpengramAddServerEntry: ItemListNodeEntry {
                 arguments.updateDescription(value)
             })
         case let .dcId(text):
-            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "DC ID"), text: text, placeholder: "1", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
+            return ItemListSingleLineInputItem(presentationData: presentationData, systemStyle: .glass, title: NSAttributedString(string: "DC ID", textColor: presentationData.theme.list.itemPrimaryTextColor), text: text, placeholder: "1", type: .number, spacing: 16.0, sectionId: self.section, textUpdated: { value in
                 arguments.updateDcId(value)
             }, action: {})
         case let .rsaPublicKey(text):

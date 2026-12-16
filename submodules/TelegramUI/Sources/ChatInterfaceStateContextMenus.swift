@@ -2516,6 +2516,9 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     let countryNames = poll.countries.map { id in
                         if id == "FT" {
                             return "Fragment"
+                        } else if id.uppercased() == "XO" {
+                            // OwpenGram's "+0" range: not a CLDR region.
+                            return chatPresentationInterfaceState.strings.Login_AnonymousNumbers
                         } else if let countryName = locale.localizedString(forRegionCode: id) {
                             return countryName
                         } else {

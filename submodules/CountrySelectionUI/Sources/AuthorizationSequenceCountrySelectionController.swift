@@ -209,6 +209,10 @@ public final class AuthorizationSequenceCountrySelectionController: ViewControll
     }
     
     public static func lookupCountryNameById(_ id: String, strings: PresentationStrings) -> String? {
+        if isOwpengramAnonymousNumbersCountry(id) {
+            // Not a CLDR region: Locale has no name for it (the old "XA" came out as "Pseudo-Accents").
+            return strings.Login_AnonymousNumbers
+        }
         for country in countryCodes {
             if id == country.id {
                 let locale = localeWithStrings(strings)

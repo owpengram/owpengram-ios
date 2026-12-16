@@ -496,7 +496,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(owpengramOwnPhoneDisplay(context: context, phone: user.phone)), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? ""), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }
@@ -591,14 +591,4 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
         }
     }
     return result
-}
-
-/// OwpenGram: how the account's own phone is shown. An email-signup account's
-/// phone is a random display number; its server sends the signup email in the
-/// app config (owpengram_account_email), and that is shown instead.
-func owpengramOwnPhoneDisplay(context: AccountContext, phone: String?) -> String {
-    if let data = context.currentAppConfiguration.with({ $0 }).data, let email = data["owpengram_account_email"] as? String, !email.isEmpty {
-        return email
-    }
-    return phone.flatMap { formatPhoneNumber(context: context, number: $0) } ?? ""
 }

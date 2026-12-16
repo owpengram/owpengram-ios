@@ -315,7 +315,7 @@ public final class ChatUserInfoItemNode: ListViewItemNode, ASGestureRecognizerDe
                 } else {
                     var countryName = ""
                     let countriesConfiguration = item.context.currentCountriesConfiguration.with { $0 }
-                    if phoneCountry == "FT" {
+                    if phoneCountry == "FT" || isOwpengramAnonymousNumbersCountry(phoneCountry) {
                         countryName = item.presentationData.strings.Chat_NonContactUser_AnonymousNumber
                     } else if let country = countriesConfiguration.countries.first(where: { $0.id == phoneCountry }) {
                         countryName = country.localizedName ?? country.name

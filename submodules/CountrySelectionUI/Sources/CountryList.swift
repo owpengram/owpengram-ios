@@ -9,6 +9,9 @@ public func emojiFlagForISOCountryCode(_ countryCode: String) -> String {
     
     if countryCode == "FT" {
         return "🏴‍☠️"
+    } else if countryCode == "XO" {
+        // OwpenGram's anonymous "+0" range; where an image can be shown, countryFlagAttributedString draws its own flag.
+        return "🏳️"
     } else if countryCode == "XG" {
         return "🛰️"
     } else if countryCode == "XV" {

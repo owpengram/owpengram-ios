@@ -2482,6 +2482,8 @@ final class ComposePollScreenComponent: Component {
                     } else if self.limitToCountries.count == 1, let countryCode = self.limitToCountries.first {
                         if countryCode == "FT" {
                             value = "Fragment"
+                        } else if isOwpengramAnonymousNumbersCountry(countryCode) {
+                            value = environment.strings.Login_AnonymousNumbers
                         } else {
                             value = self.currentLocale?.localizedString(forRegionCode: countryCode) ?? countryCode
                         }

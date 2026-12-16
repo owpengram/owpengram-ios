@@ -49,6 +49,10 @@ public func flagEmoji(countryCode: String) -> String {
     if countryCode.uppercased() == "FT" {
         return "🏴‍☠️"
     }
+    // OwpenGram's anonymous "+0" range (virtual country XO, not a CLDR region): letters would render as "XO".
+    if countryCode.uppercased() == "XO" {
+        return "🏳️"
+    }
     let base : UInt32 = 127397
     var flagString = ""
     for v in countryCode.uppercased().unicodeScalars {

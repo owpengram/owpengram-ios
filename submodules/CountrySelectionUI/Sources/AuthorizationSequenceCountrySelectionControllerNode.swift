@@ -70,6 +70,19 @@ public func localizedCountryNamesAndCodes(strings: PresentationStrings) -> [((St
         if country.hidden || country.id == "FT" {
             continue
         }
+        if isOwpengramAnonymousNumbersCountry(country.id) {
+            // OwpenGram's "+0" range stays pickable; Locale has no name for it, so the app's string is used
+            // (the server's default_name as the English one).
+            var codes: [Int] = []
+            for codeValue in country.countryCodes {
+                if let code = Int(codeValue.code) {
+                    codes.append(code)
+                }
+            }
+            let englishCountryName = country.name.isEmpty ? "Anonymous Numbers" : country.name
+            result.append(((englishCountryName, strings.Login_AnonymousNumbers), country.id, codes))
+            continue
+        }
         if let englishCountryName = usEnglishLocale.localizedString(forRegionCode: country.id), let countryName = locale.localizedString(forRegionCode: country.id) {
             var codes: [Int] = []
             for codeValue in country.countryCodes {
@@ -451,14 +464,17 @@ final class AuthorizationSequenceCountrySelectionControllerNode: ASDisplayNode, 
         var cleanCountryName: String
         let originalCountryName: String
         let code: String
+        let countryId: String
         if tableView === self.tableView {
             cleanCountryName = self.sections[indexPath.section].1[indexPath.row].0.1
-            countryName = "\(emojiFlagForISOCountryCode(self.sections[indexPath.section].1[indexPath.row].1)) \(cleanCountryName)"
+            countryId = self.sections[indexPath.section].1[indexPath.row].1
+            countryName = "\(emojiFlagForISOCountryCode(countryId)) \(cleanCountryName)"
             originalCountryName = self.sections[indexPath.section].1[indexPath.row].0.0
             code = "+\(self.sections[indexPath.section].1[indexPath.row].2)"
         } else {
             cleanCountryName = self.searchResults[indexPath.row].0.1
-            countryName = "\(emojiFlagForISOCountryCode(self.searchResults[indexPath.row].1)) \(cleanCountryName)"
+            countryId = self.searchResults[indexPath.row].1
+            countryName = "\(emojiFlagForISOCountryCode(countryId)) \(cleanCountryName)"
             originalCountryName = self.searchResults[indexPath.row].0.0
             code = "+\(self.searchResults[indexPath.row].2)"
         }
@@ -469,7 +485,22 @@ final class AuthorizationSequenceCountrySelectionControllerNode: ASDisplayNode, 
         cell.accessibilityLabel = cleanCountryName
         cell.accessibilityValue = self.displayCodes ? code : nil
         
-        cell.textLabel?.text = countryName
+        if isOwpengramAnonymousNumbersCountry(countryId), let textLabel = cell.textLabel, let flagImage = owpengramAnonymousNumbersFlagImage() {
+            // OwpenGram's "+0" range has no emoji flag: its own image, as an attachment sized like an emoji glyph.
+            let font = textLabel.font ?? Font.regular(17.0)
+            let side = floorToScreenPixels(font.pointSize * 22.0 / 17.0)
+            let attachment = NSTextAttachment()
+            attachment.image = flagImage
+            attachment.bounds = CGRect(x: 0.0, y: floorToScreenPixels((font.capHeight - side) / 2.0), width: side, height: side)
+            let string = NSMutableAttributedString(attributedString: NSAttributedString(attachment: attachment))
+            string.append(NSAttributedString(string: " \(cleanCountryName)"))
+            // The font on the whole string, the attachment included: the label takes its font from it, and a reused
+            // cell's next plain title must keep the same font.
+            string.addAttribute(.font, value: font, range: NSRange(location: 0, length: string.length))
+            textLabel.attributedText = string
+        } else {
+            cell.textLabel?.text = countryName
+        }
         cell.detailTextLabel?.text = originalCountryName
         if self.displayCodes, let label = cell.accessoryView as? UILabel {
             label.text = code

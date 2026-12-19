@@ -166,49 +166,135 @@ private final class SheetContent: CombinedComponent {
             self.optionsDisposable?.dispose()
         }
         
-        func buy(requestTopUp: @escaping (@escaping () -> Void) -> Void, completion: @escaping (Bool) -> Void) {
+        /// OwpenGram: loads the top-up options if the sheet has not yet (it does so only when the cached balance is short).
+        private func loadOptionsIfNeeded() {
+            if self.optionsDisposable == nil {
+                self.optionsDisposable = (self.context.engine.payments.starsTopUpOptions()
+                |> deliverOnMainQueue).start(next: { [weak self] options in
+                    guard let self else {
+                        return
+                    }
+                    self.options = options
+                })
+            }
+        }
+
+        /// OwpenGram: opens the Stars purchase screen once the options are known; `topUpCompleted` runs after a
+        /// successful top-up, when the balance is no longer pending.
+        func openTopUp(requestTopUp: @escaping (@escaping () -> Void) -> Void, topUpCompleted: @escaping () -> Void) {
+            self.loadOptionsIfNeeded()
+            if self.options.isEmpty {
+                self.inProgress = true
+                self.updated()
+            }
+            let _ = (self.optionsPromise.get()
+            |> filter { $0 != nil }
+            |> take(1)
+            |> deliverOnMainQueue).startStandalone(next: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                self.inProgress = false
+                self.updated()
+
+                // The purchase screen may report more than once (it follows `onUpdate`): act on the first only.
+                let didTopUp = Atomic<Bool>(value: false)
+                requestTopUp({ [weak self] in
+                    guard let self, !didTopUp.swap(true) else {
+                        return
+                    }
+                    self.inProgress = true
+                    self.updated()
+
+                    let _ = (self.starsContext.state
+                    |> filter { state in
+                        if let state {
+                            return !state.flags.contains(.isPendingBalance)
+                        }
+                        return false
+                    }
+                    |> take(1)
+                    |> deliverOnMainQueue).start(next: { [weak self] _ in
+                        guard let self else {
+                            return
+                        }
+                        self.inProgress = false
+                        self.updated()
+                        topUpCompleted()
+                    })
+                })
+            })
+        }
+
+        private func send(form: BotPaymentForm, allowTopUp: Bool, requestTopUp: @escaping (@escaping () -> Void) -> Void, presentStarsPaidOnly: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
+            let navigateToPeer = self.navigateToPeer
+            self.inProgress = true
+            self.updated()
+
+            let _ = (self.context.engine.payments.sendStarsPaymentForm(formId: form.id, source: self.source)
+            |> deliverOnMainQueue).start(next: { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                completion(true)
+                if case let .starsChatSubscription(link) = self.source {
+                    let _ = (self.context.engine.peers.joinLinkInformation(link)
+                    |> deliverOnMainQueue).startStandalone(next: { result in
+                        if case let .alreadyJoined(peer) = result {
+                            navigateToPeer?(peer)
+                        }
+                    })
+                }
+            }, error: { [weak self] error in
+                guard let self else {
+                    return
+                }
+                switch error {
+                case .alreadyPaid:
+                    if !self.extendedMedia.isEmpty, case let .message(messageId) = self.source  {
+                        let _ = self.context.engine.messages.updateExtendedMedia(messageIds: [messageId]).startStandalone()
+                    }
+                case .balanceTooLow:
+                    // OwpenGram: the server's balance is short although the cached one was not. Keep the sheet,
+                    // offer a top-up and retry once after it; never retry without one.
+                    self.inProgress = false
+                    self.updated()
+                    self.starsContext.load(force: true)
+                    if allowTopUp {
+                        self.openTopUp(requestTopUp: requestTopUp, topUpCompleted: { [weak self] in
+                            guard let self else {
+                                return
+                            }
+                            self.send(form: form, allowTopUp: false, requestTopUp: requestTopUp, presentStarsPaidOnly: presentStarsPaidOnly, completion: completion)
+                        })
+                    }
+                    return
+                case .starsPaidOnly:
+                    // OwpenGram: only bought Stars pay bots and channels. No retry: explain and offer to buy Stars.
+                    self.inProgress = false
+                    self.updated()
+                    self.starsContext.load(force: true)
+                    presentStarsPaidOnly()
+                    return
+                default:
+                    break
+                }
+                completion(false)
+            })
+        }
+
+        func buy(requestTopUp: @escaping (@escaping () -> Void) -> Void, presentStarsPaidOnly: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
             guard let form, let balance else {
                 return
             }
-            
-            let navigateToPeer = self.navigateToPeer
+
             let action = { [weak self] in
                 guard let self else {
                     return
                 }
-                self.inProgress = true
-                self.updated()
-                
-                let _ = (self.context.engine.payments.sendStarsPaymentForm(formId: form.id, source: self.source)
-                |> deliverOnMainQueue).start(next: { [weak self] _ in
-                    guard let self else {
-                        return
-                    }
-                    completion(true)
-                    if case let .starsChatSubscription(link) = self.source {
-                        let _ = (self.context.engine.peers.joinLinkInformation(link)
-                        |> deliverOnMainQueue).startStandalone(next: { result in
-                            if case let .alreadyJoined(peer) = result {
-                                navigateToPeer?(peer)
-                            }
-                        })
-                    }
-                }, error: { [weak self] error in
-                    guard let self else {
-                        return
-                    }
-                    switch error {
-                    case .alreadyPaid:
-                        if !self.extendedMedia.isEmpty, case let .message(messageId) = self.source  {
-                            let _ = self.context.engine.messages.updateExtendedMedia(messageIds: [messageId]).startStandalone()
-                        }
-                    default:
-                        break
-                    }
-                    completion(false)
-                })
+                self.send(form: form, allowTopUp: true, requestTopUp: requestTopUp, presentStarsPaidOnly: presentStarsPaidOnly, completion: completion)
             }
-            
+
             if balance < StarsAmount(value: self.invoice.totalAmount, nanos: 0) {
                 if self.options.isEmpty {
                     self.inProgress = true
@@ -247,7 +333,7 @@ private final class SheetContent: CombinedComponent {
                                         self.inProgress = false
                                         self.updated()
                                         
-                                        self.buy(requestTopUp: requestTopUp, completion: completion)
+                                        self.buy(requestTopUp: requestTopUp, presentStarsPaidOnly: presentStarsPaidOnly, completion: completion)
                                     } else {
                                         action()
                                     }
@@ -595,11 +681,15 @@ private final class SheetContent: CombinedComponent {
                     isEnabled: true,
                     displaysProgress: state.inProgress,
                     action: { [weak state, weak controller] in
-                        state?.buy(requestTopUp: { [weak controller, starsContext] completion in
+                        // OwpenGram: `generic` opens every "buy Stars" option (STARS_PAID_ONLY: the whole balance
+                        // already covers the price, so a "need N more" amount would be zero or negative).
+                        let requestTopUpWithPurpose: (Bool, @escaping () -> Void) -> Void = { [weak controller, starsContext] generic, completion in
                             let premiumConfiguration = PremiumConfiguration.with(appConfiguration: accountContext.currentAppConfiguration.with { $0 })
                             if !premiumConfiguration.isPremiumDisabled {
                                 let purpose: StarsPurchasePurpose
-                                if isMedia {
+                                if generic {
+                                    purpose = .generic
+                                } else if isMedia {
                                     purpose = .unlockMedia(requiredStars: invoice.totalAmount)
                                 } else if let peerId = state?.botPeer?.id {
                                     purpose = .transfer(peerId: peerId, requiredStars: invoice.totalAmount)
@@ -629,6 +719,26 @@ private final class SheetContent: CombinedComponent {
                                 let alertController = textAlertController(context: accountContext, title: nil, text: presentationData.strings.Stars_Transfer_Unavailable, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
                                 controller?.present(alertController, in: .window(.root))
                             }
+                        }
+                        state?.buy(requestTopUp: { completion in
+                            requestTopUpWithPurpose(false, completion)
+                        }, presentStarsPaidOnly: { [weak controller] in
+                            // OwpenGram: STARS_PAID_ONLY. Explain the rule and offer the purchase screen; no retry.
+                            let alertController = textAlertController(
+                                context: accountContext,
+                                title: nil,
+                                text: "Bots and channels accept only bought Stars. Buy Stars to pay.",
+                                actions: [
+                                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
+                                    TextAlertAction(type: .defaultAction, title: presentationData.strings.Chat_EmptyStatePaidMessaging_Action, action: { [weak state] in
+                                        state?.openTopUp(requestTopUp: { completion in
+                                            requestTopUpWithPurpose(true, completion)
+                                        }, topUpCompleted: {})
+                                    })
+                                ],
+                                actionLayout: .horizontal
+                            )
+                            controller?.present(alertController, in: .window(.root))
                         }, completion: { [weak controller] success in
                             if success {
                                 let presentationData = accountContext.sharedContext.currentPresentationData.with { $0 }

@@ -274,6 +274,16 @@ public enum OwpengramServers {
         return result
     }
 
+    /// Base of an account's public share links, ending in "/": its `me_url_prefix` from help.getConfig
+    /// (`EngineConfiguration.Links.meUrlPrefix`), so a self-hosted account shares its own server's links;
+    /// "https://t.me/" when the config has none yet.
+    public static func meUrlBase(meUrlPrefix: String?) -> String {
+        if let prefix = meUrlPrefix?.trimmingCharacters(in: .whitespacesAndNewlines), !prefix.isEmpty, let host = URL(string: prefix)?.host, !host.isEmpty {
+            return prefix.hasSuffix("/") ? prefix : prefix + "/"
+        }
+        return "https://t.me/"
+    }
+
     /// `owpg://<host>/<rest>`: a link to an object on the server with that link host. Not `owpg://<command>`
     /// (`resolve`, `join`, `localpeer`...), which works like `tg://` on the current account, and not `addserver`.
     public static func isServerLinkHost(_ host: String) -> Bool {

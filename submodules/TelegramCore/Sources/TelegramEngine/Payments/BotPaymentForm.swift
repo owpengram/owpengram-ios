@@ -720,6 +720,11 @@ public enum SendBotPaymentFormError {
     case disallowedStarGift
     case starGiftUserLimit
     case serverProvided(String)
+    /// OwpenGram: `BALANCE_TOO_LOW`, the whole Stars balance is below the price; a top-up can fix it.
+    case balanceTooLow
+    /// OwpenGram: `STARS_PAID_ONLY`, the balance covers the price but bots and channels take only bought Stars;
+    /// retrying cannot help, the user has to buy Stars.
+    case starsPaidOnly
 }
 
 public enum SendBotPaymentResult {

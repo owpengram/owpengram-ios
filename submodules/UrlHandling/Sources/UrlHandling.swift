@@ -370,13 +370,20 @@ func parseInternalUrl(context: AccountContext?, query: String) -> ParsedInternal
                                     }
                                     return .peer(.name(peerName), .attachBotStart(value, startAttach))
                                 } else if queryItem.name == "start" {
-                                    var linkRefPrefix = "_tgr_"
-                                    if let context {
-                                        if let data = context.currentAppConfiguration.with({ $0 }).data, let value = data["starref_start_param_prefixes"] as? String {
-                                            linkRefPrefix = value
+                                    // OwpenGram: the app config key is an array of strings (as on Telegram); a
+                                    // plain string is still accepted.
+                                    var linkRefPrefixes: [String] = ["_tgr_"]
+                                    if let context, let data = context.currentAppConfiguration.with({ $0 }).data {
+                                        if let values = data["starref_start_param_prefixes"] as? [String] {
+                                            let nonEmpty = values.filter { !$0.isEmpty }
+                                            if !nonEmpty.isEmpty {
+                                                linkRefPrefixes = nonEmpty
+                                            }
+                                        } else if let value = data["starref_start_param_prefixes"] as? String, !value.isEmpty {
+                                            linkRefPrefixes = [value]
                                         }
                                     }
-                                    if value.hasPrefix(linkRefPrefix) {
+                                    if let linkRefPrefix = linkRefPrefixes.first(where: { value.hasPrefix($0) }) {
                                         let referrer = String(value[value.index(value.startIndex, offsetBy: linkRefPrefix.count)...])
                                         return .peer(.name(peerName), .referrer(referrer))
                                     } else {

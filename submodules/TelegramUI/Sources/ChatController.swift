@@ -3945,6 +3945,12 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                                     return nil
                                 }
                             }
+                            // OwpenGram: a failed payments.getPaymentForm (nil input data) stops the spinner too.
+                            let _ = (inputData.get() |> take(1) |> deliverOnMainQueue).start(next: { data in
+                                if data == nil {
+                                    progressDisposable.dispose()
+                                }
+                            })
                             let _ = (starsInputData |> filter { $0 != nil } |> take(1) |> deliverOnMainQueue).start(next: { [weak self] _ in
                                 guard let strongSelf = self, let extendedMedia = paidContent.extendedMedia.first, case let .preview(dimensions, immediateThumbnailData, _) = extendedMedia else {
                                     return

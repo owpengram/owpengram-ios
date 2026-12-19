@@ -172,16 +172,23 @@ final class GameControllerNode: ViewControllerTracingNode {
     
     func shareWithoutScore() {
         if let (botPeer, gameName) = self.shareData(), let addressName = botPeer.addressName, !addressName.isEmpty, !gameName.isEmpty {
-            let url = "https://t.me/\(addressName)?game=\(gameName)"
-            
             let context = self.context
-            let shareController = context.sharedContext.makeShareScreen(context: context, params: ShareControllerParams(subject: .url(url), showInChat: nil, externalShare: true, actionCompleted: { [weak self] in
-                if let strongSelf = self {
-                    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                    strongSelf.present(UndoOverlayController(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+            // OwpenGram: the link host is the account's me_url_prefix (its own server), not a hard-coded t.me.
+            let _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.Links())
+            |> deliverOnMainQueue).startStandalone(next: { [weak self] links in
+                guard let self else {
+                    return
                 }
-            }))
-            self.present(shareController, nil)
+                let url = "\(OwpengramServers.meUrlBase(meUrlPrefix: links.meUrlPrefix))\(addressName)?game=\(gameName)"
+
+                let shareController = context.sharedContext.makeShareScreen(context: context, params: ShareControllerParams(subject: .url(url), showInChat: nil, externalShare: true, actionCompleted: { [weak self] in
+                    if let strongSelf = self {
+                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                        strongSelf.present(UndoOverlayController(presentationData: presentationData, content: .linkCopied(title: nil, text: presentationData.strings.Conversation_LinkCopied), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), nil)
+                    }
+                }))
+                self.present(shareController, nil)
+            })
         }
     }
 }

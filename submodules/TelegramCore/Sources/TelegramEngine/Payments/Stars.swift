@@ -1712,6 +1712,12 @@ func _internal_sendStarsPaymentForm(account: Account, formId: Int64, source: Bot
                 return .fail(.starGiftOutOfStock)
             } else if error.errorDescription == "STARGIFT_USER_USAGE_LIMITED" {
                 return .fail(.starGiftUserLimit)
+            } else if error.errorDescription.hasPrefix("BALANCE_TOO_LOW") {
+                // OwpenGram: the server's balance is below the price (the cached one may have said otherwise).
+                return .fail(.balanceTooLow)
+            } else if error.errorDescription == "STARS_PAID_ONLY" {
+                // OwpenGram: only bought Stars pay bots and channels, and the bought ones are short.
+                return .fail(.starsPaidOnly)
             }
             return .fail(.generic)
         }

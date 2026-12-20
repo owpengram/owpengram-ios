@@ -81,9 +81,15 @@ private enum UpdateInfoControllerEntry: ItemListNodeEntry {
     }
 }
 
-private func updateInfoControllerEntries(theme: PresentationTheme, strings: PresentationStrings, appIcon: PresentationAppIcon?, appUpdateInfo: AppUpdateInfo) -> [UpdateInfoControllerEntry] {
+private func updateInfoControllerEntries(theme: PresentationTheme, strings: PresentationStrings, appIcon: PresentationAppIcon?, appUpdateInfo: AppUpdateInfo, owpengramRelease: OwpengramAppRelease?) -> [UpdateInfoControllerEntry] {
     var entries: [UpdateInfoControllerEntry] = []
     
+    if owpengramRelease != nil {
+        // OwpenGram's own release: English-only strings, like the rest of OwpenGram's UI (Telegram's would name Telegram)
+        entries.append(.info(theme, appIcon, "OwpenGram \(appUpdateInfo.version)", appUpdateInfo.text, appUpdateInfo.entities))
+        entries.append(.update(theme, "Update OwpenGram"))
+        return entries
+    }
     entries.append(.info(theme, appIcon, strings.Update_AppVersion(appUpdateInfo.version).string, appUpdateInfo.text, appUpdateInfo.entities))
     entries.append(.update(theme, strings.Update_UpdateApp))
     
@@ -105,7 +111,9 @@ private class UpdateInfoController: ItemListController {
     }
 }
 
-public func updateInfoController(context: AccountContext, appUpdateInfo: AppUpdateInfo) -> ViewController {
+/// `owpengramRelease`: OwpenGram's own sideloaded release (`OwpengramUpdates`) instead of an App Store update; the
+/// button opens its GitHub release page in Safari.
+public func updateInfoController(context: AccountContext, appUpdateInfo: AppUpdateInfo, owpengramRelease: OwpengramAppRelease? = nil) -> ViewController {
     var dismissImpl: (() -> Void)?
     var linkActionImpl: ((TextLinkItemActionType, TextLinkItem) -> Void)?
     
@@ -115,6 +123,10 @@ public func updateInfoController(context: AccountContext, appUpdateInfo: AppUpda
     actionsDisposable.add(navigateDisposable)
     
     let arguments = UpdateInfoControllerArguments(openAppStorePage: {
+        if let owpengramRelease {
+            context.sharedContext.applicationBindings.openUrl(owpengramRelease.url)
+            return
+        }
         context.sharedContext.applicationBindings.openAppStorePage()
     }, linkAction: { action, itemLink in
         linkActionImpl?(action, itemLink)
@@ -134,8 +146,8 @@ public func updateInfoController(context: AccountContext, appUpdateInfo: AppUpda
         let leftNavigationButton = appUpdateInfo.blocking ? nil : ItemListNavigationButton(content: .text(presentationData.strings.Update_Skip), style: .regular, enabled: true, action: {
             dismissImpl?()
         })
-        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(presentationData.strings.Update_Title), leftNavigationButton: leftNavigationButton, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: updateInfoControllerEntries(theme: presentationData.theme, strings: presentationData.strings, appIcon: appIcon, appUpdateInfo: appUpdateInfo), style: .blocks, animateChanges: false)
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(owpengramRelease != nil ? "OwpenGram Update" : presentationData.strings.Update_Title), leftNavigationButton: leftNavigationButton, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: updateInfoControllerEntries(theme: presentationData.theme, strings: presentationData.strings, appIcon: appIcon, appUpdateInfo: appUpdateInfo, owpengramRelease: owpengramRelease), style: .blocks, animateChanges: false)
         
         return (controllerState, (listState, arguments))
     }

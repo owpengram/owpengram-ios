@@ -1634,6 +1634,9 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                             self.effectiveContainerNode.currentItemNode.interaction?.openAccountFreezeInfo()
                         case let .link(_, url, _, _):
                             self.effectiveContainerNode.currentItemNode.interaction?.openUrl(url)
+                        case let .owpengramUpdate(_, url):
+                            // OwpenGram: the release page opens in Safari, where the IPA is downloaded
+                            self.context.sharedContext.applicationBindings.openUrl(url)
                         }
                     },
                     dismissAction: { [weak self] notice in

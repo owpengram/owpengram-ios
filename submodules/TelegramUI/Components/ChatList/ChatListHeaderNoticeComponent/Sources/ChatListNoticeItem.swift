@@ -406,6 +406,14 @@ final class ChatListNoticeItemNode: ItemListRevealOptionsItemNode {
             case let .link(_, _, title, subtitle):
                 titleString = stringWithAppliedEntities(title.string, entities: title.entities, baseColor: item.theme.list.itemPrimaryTextColor, linkColor: item.theme.list.itemAccentColor, baseFont: titleFont, linkFont: titleFont, boldFont: titleBoldFont, italicFont: titleItalicFont, boldItalicFont: titleBoldItalicFont, fixedFont: titleFont, blockQuoteFont: titleFont, message: nil)
                 textString = stringWithAppliedEntities(subtitle.string, entities: subtitle.entities, baseColor: item.theme.list.itemPrimaryTextColor, linkColor: item.theme.list.itemAccentColor, baseFont: textFont, linkFont: textFont, boldFont: textBoldFont, italicFont: textItalicFont, boldItalicFont: textBoldItalicFont, fixedFont: textFont, blockQuoteFont: textFont, message: nil)
+            case let .owpengramUpdate(version, _):
+                // OwpenGram strings are English-only, like the rest of OwpenGram's own UI
+                let titleStringValue = NSMutableAttributedString(string: "Update OwpenGram to \(version)", font: titleFont, textColor: item.theme.rootController.navigationBar.primaryTextColor)
+                if let range = titleStringValue.string.range(of: version, options: .backwards) {
+                    titleStringValue.addAttribute(.foregroundColor, value: item.theme.rootController.navigationBar.accentTextColor, range: NSRange(range, in: titleStringValue.string))
+                }
+                titleString = titleStringValue
+                textString = NSAttributedString(string: "A new version of the app is out. Tap to open its download page.", font: smallTextFont, textColor: item.theme.rootController.navigationBar.secondaryTextColor)
             }
             
             var leftInset: CGFloat = sideInset
@@ -502,7 +510,7 @@ final class ChatListNoticeItemNode: ItemListRevealOptionsItemNode {
                     
                     let hasCloseButton: Bool
                     switch item.notice {
-                    case .xmasPremiumGift, .setupBirthday, .birthdayPremiumGift, .premiumGrace, .starsSubscriptionLowBalance, .setupPhoto, .link:
+                    case .xmasPremiumGift, .setupBirthday, .birthdayPremiumGift, .premiumGrace, .starsSubscriptionLowBalance, .setupPhoto, .link, .owpengramUpdate:
                         hasCloseButton = true
                     default:
                         hasCloseButton = false

@@ -165,6 +165,9 @@ extension ChatListV2Screen {
                             self.shared.currentPageData.interactionHost.interaction?.openAccountFreezeInfo()
                         case let .link(_, url, _, _):
                             self.shared.currentPageData.interactionHost.interaction?.openUrl(url)
+                        case let .owpengramUpdate(_, url):
+                            // OwpenGram: the release page opens in Safari, where the IPA is downloaded
+                            self.context.sharedContext.applicationBindings.openUrl(url)
                         }
                     },
                     dismissAction: { [weak self] notice in

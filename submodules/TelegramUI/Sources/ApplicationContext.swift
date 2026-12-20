@@ -121,6 +121,7 @@ final class AuthorizedApplicationContext {
     private let watchNavigateToMessageDisposable = MetaDisposable()
     private let permissionsDisposable = MetaDisposable()
     private let appUpdateInfoDisposable = MetaDisposable()
+    private let owpengramUpdateDisposable = MetaDisposable()
     
     private var inAppNotificationSettings: InAppNotificationSettings?
     
@@ -605,6 +606,18 @@ final class AuthorizedApplicationContext {
             }
         }))
         
+        // OwpenGram: a newer sideloaded release on GitHub gets the same update sheet once per release; the chat list
+        // notice (GlobalControlPanelsContext) keeps reminding after that
+        self.owpengramUpdateDisposable.set((OwpengramUpdates.availableUpdate()
+        |> deliverOnMainQueue).start(next: { [weak self] release in
+            guard let self, let release, self.currentAppUpdateInfo == nil, OwpengramUpdates.takePrompt(tag: release.tag) else {
+                return
+            }
+            let appUpdateInfo = AppUpdateInfo(blocking: false, version: release.tag, text: release.notes, entities: [])
+            let controller = updateInfoController(context: self.context, appUpdateInfo: appUpdateInfo, owpengramRelease: release)
+            self.mainWindow.present(controller, on: .update)
+        }))
+        
         if #available(iOS 10.0, *) {
             let permissionsPosition = ValuePromise(0, ignoreRepeated: true)
             self.permissionsDisposable.set((combineLatest(queue: .mainQueue(), requiredPermissions(context: context), permissionUISplitTest(postbox: context.account.postbox), permissionsPosition.get(), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .contacts)!), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .notifications)!), context.sharedContext.accountManager.noticeEntry(key: ApplicationSpecificNotice.permissionWarningKey(permission: .cellularData)!))
@@ -875,8 +888,9 @@ final class AuthorizedApplicationContext {
         self.watchNavigateToMessageDisposable.dispose()
         self.permissionsDisposable.dispose()
         self.scheduledCallPeerDisposable.dispose()
+        self.owpengramUpdateDisposable.dispose()
     }
-    
+
     func openNotificationSettings() {
         self.rootController.pushViewController(notificationsAndSoundsController(context: self.context, exceptionsList: nil))
     }

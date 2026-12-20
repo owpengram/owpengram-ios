@@ -83,6 +83,8 @@ public final class GlobalControlPanelsContext {
         case setupPhoto(EnginePeer)
         case accountFreeze
         case link(id: String, url: String, title: ServerSuggestionInfo.Item.Text, subtitle: ServerSuggestionInfo.Item.Text)
+        // OwpenGram: a newer iOS release is on GitHub (`OwpengramUpdates`); `url` is its release page
+        case owpengramUpdate(version: String, url: String)
     }
     
     public final class GroupCall: Equatable {
@@ -477,7 +479,26 @@ public final class GlobalControlPanelsContext {
                 }
                 |> distinctUntilChanged
                 
-                self.suggestedChatListNoticeDisposable = (suggestedChatListNoticeSignal
+                // OwpenGram: a newer release of the app comes before the server's suggestions; only security notices
+                // (a new login or bot connection to review, a frozen account, 2FA setup) stay in front of it
+                let chatListNoticeSignal: Signal<ChatListNotice?, NoError> = combineLatest(
+                    suggestedChatListNoticeSignal,
+                    OwpengramUpdates.chatListNoticeUpdate()
+                )
+                |> map { notice, update -> ChatListNotice? in
+                    guard let update else {
+                        return notice
+                    }
+                    switch notice {
+                    case .reviewLogin, .reviewBotConnection, .accountFreeze, .setupPassword:
+                        return notice
+                    default:
+                        return .owpengramUpdate(version: update.tag, url: update.url)
+                    }
+                }
+                |> distinctUntilChanged
+                
+                self.suggestedChatListNoticeDisposable = (chatListNoticeSignal
                 |> deliverOn(self.queue)).startStrict(next: { [weak self] chatListNotice in
                     guard let self else {
                         return
@@ -658,6 +679,8 @@ public final class GlobalControlPanelsContext {
                 let _ = self.context.engine.notices.dismissServerProvidedSuggestion(suggestion: ServerProvidedSuggestion.starsSubscriptionLowBalance.id).startStandalone()
             case let .link(id, _, _, _):
                 let _ = self.context.engine.notices.dismissServerProvidedSuggestion(suggestion: id).startStandalone()
+            case let .owpengramUpdate(version, _):
+                OwpengramUpdates.hideNotice(tag: version)
             default:
                 break
             }

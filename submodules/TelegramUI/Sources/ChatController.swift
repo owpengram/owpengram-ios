@@ -5252,7 +5252,38 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             let botName = self.presentationInterfaceState.renderedPeer?.peer.flatMap { EnginePeer($0) }?.compactDisplayTitle ?? ""
             let context = self.context
             let peerId = self.chatLocation.peerId
-            
+
+            // OwpenGram: a "create a managed bot" button opens the Create Bot sheet, the same way a
+            // Mini App's requestChat with requestPeerTypeCreateBot does, and sends the new bot back.
+            if case let .createBot(createBot) = peerType {
+                guard let peerId else {
+                    return
+                }
+                Task { @MainActor [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    let createBotScreen = await context.sharedContext.makeCreateBotScreen(
+                        context: context,
+                        parentBot: peerId,
+                        initialUsername: createBot.suggestedUsername,
+                        initialTitle: createBot.suggestedName,
+                        openAutomatically: false,
+                        viaDeeplink: false,
+                        completion: { resultId in
+                            guard let resultId else {
+                                return
+                            }
+                            let _ = context.engine.peers.sendBotRequestedPeer(messageId: messageId, buttonId: buttonId, requestedPeerIds: [resultId]).startStandalone()
+                        }
+                    )
+                    if let createBotScreen {
+                        self.push(createBotScreen)
+                    }
+                }
+                return
+            }
+
             openRequestedPeerSelectionImpl(context: context, presentationData: self.presentationData, botId: peerId, botName: botName, peerType: peerType, maxQuantity: maxQuantity, push: { [weak self] controller in
                 self?.push(controller)
             }, present: { [weak self] controller in

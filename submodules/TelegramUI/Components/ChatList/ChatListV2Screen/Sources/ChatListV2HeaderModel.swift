@@ -108,7 +108,8 @@ final class ChatListV2HeaderModel {
                 }
                 if let emojiStatus = user.emojiStatus {
                     return .emoji(emojiStatus)
-                } else if user.isPremium {
+                } else if user.isPremium && !user.isVerified {
+                    // OwpenGram: a verified account shows no Premium star anywhere, only its check (the owner, 2026-12-20).
                     return .premium
                 } else {
                     return nil

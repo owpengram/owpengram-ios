@@ -162,6 +162,7 @@ submodules/TelegramUI/Components/MediaManager/PeerMessagesMediaPlaylist/Sources/
 submodules/TelegramUI/Components/MessageInputPanelComponent/Sources/InputContextQueries.swift
 submodules/TelegramUI/Components/MessageInputPanelComponent/Sources/MediaPreviewPanelComponent.swift
 submodules/TelegramUI/Components/MultiplexedVideoNode/Sources/SoftwareVideoThumbnailLayer.swift
+submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem/Sources/AccountPeerContextItem.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoCommon/Sources/PresentAddMembers.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoCoverComponent/Sources/PeerInfoCoverComponent.swift
 submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift

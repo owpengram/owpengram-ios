@@ -258,24 +258,31 @@ private final class OwpengramUpdatesContext {
     }
 
     func start() {
-        self.queue.async {
+        self.queue.async { [weak self] in
+            guard let self else {
+                return
+            }
             if self.started {
                 return
             }
             self.started = true
             self.checkIfDue()
-            let timer = SwiftSignalKit.Timer(timeout: OwpengramUpdates.tickInterval, repeat: true, completion: { [weak self] in
-                guard let self else {
-                    return
-                }
-                // also lets an expired notice snooze show the notice again
-                self.revision += 1
-                self.noticeRevision.set(self.revision)
-                self.checkIfDue()
-            }, queue: self.queue)
-            self.timer = timer
-            timer.start()
+            self.startTimer()
         }
+    }
+
+    private func startTimer() {
+        let timer = SwiftSignalKit.Timer(timeout: OwpengramUpdates.tickInterval, repeat: true, completion: { [weak self] in
+            guard let self else {
+                return
+            }
+            // also lets an expired notice snooze show the notice again
+            self.revision += 1
+            self.noticeRevision.set(self.revision)
+            self.checkIfDue()
+        }, queue: self.queue)
+        self.timer = timer
+        timer.start()
     }
 
     func bumpNoticeRevision() {

@@ -139,8 +139,9 @@ enum SettingsRowBuilder {
                         animationCache: context.animationCache,
                         animationRenderer: context.animationRenderer,
                         isPremiumDisabled: false,
+                        // OwpenGram: the account's emoji status is a document of its own server: resolved through it.
                         resolveInlineStickers: { fileIds in
-                            return context.engine.stickers.resolveInlineStickers(fileIds: fileIds)
+                            return accountContext.engine.stickers.resolveInlineStickers(fileIds: fileIds)
                         }
                     ))
                     let member: PeerInfoMember = .account(peer: EngineRenderedPeer(peer: peer))

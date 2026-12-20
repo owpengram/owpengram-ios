@@ -127,8 +127,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
                     animationCache: context.animationCache,
                     animationRenderer: context.animationRenderer,
                     isPremiumDisabled: false,
+                    // OwpenGram: the account's emoji status is a document of the account's own server, so it is
+                    // resolved through that account, not the current one (on another server the id resolves to nothing).
                     resolveInlineStickers: { fileIds in
-                        return context.engine.stickers.resolveInlineStickers(fileIds: fileIds)
+                        return peerAccountContext.engine.stickers.resolveInlineStickers(fileIds: fileIds)
                     }
                 ))
                 let member: PeerInfoMember = .account(peer: EngineRenderedPeer(peer: peer))

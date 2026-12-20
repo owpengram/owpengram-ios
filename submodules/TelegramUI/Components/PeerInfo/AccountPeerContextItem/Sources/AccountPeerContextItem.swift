@@ -47,7 +47,9 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
     private let emojiStatusView: ComponentView<Empty>
     // OwpenGram: the current account's check, at the trailing edge.
     private let checkNode: ASImageNode?
-    
+    // OwpenGram: the row's own account's engine, for its emoji status.
+    private lazy var rowEngine: TelegramEngine = TelegramEngine(account: self.item.account)
+
     init(presentationData: PresentationData, item: AccountPeerContextItem, getController: @escaping () -> ContextControllerProtocol?, actionSelected: @escaping (ContextMenuActionResult) -> Void) {
         self.item = item
         self.presentationData = presentationData
@@ -157,10 +159,19 @@ private final class AccountPeerContextItemNode: ASDisplayNode, ContextMenuCustom
         return (CGSize(width: textWidth + sideInset + rightTextInset, height: verticalInset * 2.0 + textSize.height), { size, transition in
             var emojiStatusSize: CGSize?
             if let iconContent {
+                // OwpenGram: the row's emoji status is a document of the row's account and its server: it is resolved
+                // and loaded through that account (its postbox and network), not the current one. Through the current
+                // account another server's id resolves to nothing, and the status of every other account stayed empty.
+                let rowAccount = self.item.account
+                let rowEngine = self.rowEngine
                 emojiStatusSize = self.emojiStatusView.update(
                     transition: .immediate,
                     component: AnyComponent(EmojiStatusComponent(
-                        context: self.item.context,
+                        postbox: rowAccount.postbox,
+                        energyUsageSettings: self.item.context.sharedContext.energyUsageSettings,
+                        resolveInlineStickers: { fileIds in
+                            return rowEngine.stickers.resolveInlineStickers(fileIds: fileIds)
+                        },
                         animationCache: self.item.context.animationCache,
                         animationRenderer: self.item.context.animationRenderer,
                         content: iconContent,

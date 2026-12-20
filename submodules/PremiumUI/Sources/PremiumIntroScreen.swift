@@ -1043,6 +1043,41 @@ private struct PremiumProduct: Equatable {
             return formatCurrencyAmount(self.option.amount / Int64(self.months), currency: self.option.currency)
         }
     }
+
+    // OwpenGram: the Subscribe button names a unit: "/ year" for the annual plan, "/ 2 years" for 24 months, else
+    // "/ month". A Stars plan has no store id, so its length decides; a 3- or 6-month Stars plan has no wording of its
+    // own and shows its per-month price with "/ month", as its row does.
+    var isAnnual: Bool {
+        return self.id.hasSuffix(".annual") || (self.isStars && self.months == 12)
+    }
+
+    var subscribeButtonPrice: String {
+        if self.isStars && self.months != 12 && self.months != 24 {
+            return self.pricePerMonth
+        }
+        return self.price
+    }
+
+    // OwpenGram: a Stars plan's bot_url, https://<server>/<premium bot>?start=buy_<months> (or tg://resolve?domain=…
+    // &start=…), as the bot's username and its start payload: Subscribe opens that bot on the account's own server,
+    // never the link (the server's link host is not this app's, so a URL went to the browser and on to t.me).
+    var starsBotLink: (username: String, startPayload: String?)? {
+        guard self.isStars, let components = URLComponents(string: self.option.botUrl) else {
+            return nil
+        }
+        let queryItems = components.queryItems ?? []
+        let username: String?
+        if components.scheme == "tg" {
+            username = queryItems.first(where: { $0.name == "domain" })?.value
+        } else {
+            username = components.path.split(separator: "/").first.flatMap { String($0) }
+        }
+        guard let username, !username.isEmpty, username.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else {
+            return nil
+        }
+        let startPayload = queryItems.first(where: { $0.name == "start" })?.value.flatMap { $0.isEmpty ? nil : $0 }
+        return (username, startPayload)
+    }
     
     var priceCurrencyAndAmount: (currency: String, amount: Int64) {
         if let priceCurrencyAndAmount = self.storeProduct?.priceCurrencyAndAmount {
@@ -1648,11 +1683,11 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
         private var adsEnabledDisposable: Disposable?
         
         var price: String? {
-            return self.products?.first(where: { $0.id == self.selectedProductId })?.price
+            return self.products?.first(where: { $0.id == self.selectedProductId })?.subscribeButtonPrice
         }
-        
+
         var isAnnual: Bool {
-            return self.products?.first(where: { $0.id == self.selectedProductId })?.id.hasSuffix(".annual") ?? false
+            return self.products?.first(where: { $0.id == self.selectedProductId })?.isAnnual ?? false
         }
         
         var isBiannual: Bool {
@@ -3106,11 +3141,11 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
         private var preloadDisposableSet = DisposableSet()
         
         var price: String? {
-            return self.products?.first(where: { $0.id == self.selectedProductId })?.price
+            return self.products?.first(where: { $0.id == self.selectedProductId })?.subscribeButtonPrice
         }
-        
+
         var isAnnual: Bool {
-            return self.products?.first(where: { $0.id == self.selectedProductId })?.id.hasSuffix(".annual") ?? false
+            return self.products?.first(where: { $0.id == self.selectedProductId })?.isAnnual ?? false
         }
         
         var isBiannual: Bool {
@@ -3339,16 +3374,49 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
             }
             
             // OwpenGram: a self-hosted server sells Premium for Stars through its Premium bot. Its plans carry no store
-            // product, and this app has no StoreKit (no in-app purchase manager), which left Subscribe dead: open the
-            // plan's bot_url (the bot on this server, start=buy_<months>), which posts that plan's Stars invoice.
-            // Telegram accounts keep the store flow below.
+            // product, and this app has no StoreKit (no in-app purchase manager), which left Subscribe dead. The plan's
+            // bot_url names the bot and its start payload (buy_<months>): resolve that bot on the account's own server,
+            // start it with the payload (the bot answers with the plan's Stars invoice) and open its chat in the app.
+            // Never open the bot_url itself: its host is the server's, which this app does not treat as its own link
+            // host, so it went to the in-app browser and the page sent it on to t.me. Telegram accounts keep the store
+            // flow below.
             if case let .accountContext(context) = self.screenContext, OwpengramServers.server(accountBasePath: context.account.basePath) != nil, let premiumProduct = self.products?.first(where: { $0.id == self.selectedProductId }), premiumProduct.storeProduct == nil {
-                guard !premiumProduct.option.botUrl.isEmpty, let navigationController = self.navigationController?() else {
+                guard let botLink = premiumProduct.starsBotLink, let navigationController = self.navigationController?() else {
+                    Logger.shared.log("PremiumIntroScreen", "No Premium bot in the plan's bot_url: \(premiumProduct.option.botUrl)")
                     self.handlePurchaseError(.generic)
                     return
                 }
                 context.engine.accountData.addAppLogEvent(type: "premium.promo_screen_accept")
-                context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: premiumProduct.option.botUrl, forceExternal: false, presentationData: presentationData, navigationController: navigationController, dismissInput: {})
+                self.inProgress = true
+                self.updateInProgress(true)
+                self.updated(transition: .immediate)
+
+                self.paymentDisposable.set((context.engine.peers.resolvePeerByName(name: botLink.username, referrer: nil)
+                |> mapToSignal { result -> Signal<EnginePeer?, NoError> in
+                    if case let .result(peer) = result {
+                        return .single(peer)
+                    }
+                    return .complete()
+                }
+                |> take(1)
+                |> timeout(15.0, queue: Queue.mainQueue(), alternate: .single(nil))
+                |> deliverOnMainQueue).start(next: { [weak self] peer in
+                    guard let self else {
+                        return
+                    }
+                    guard let peer, case let .user(user) = peer, user.botInfo != nil else {
+                        Logger.shared.log("PremiumIntroScreen", "Premium bot @\(botLink.username) did not resolve")
+                        self.handlePurchaseError(.generic)
+                        return
+                    }
+                    self.inProgress = false
+                    self.updateInProgress(false)
+                    self.updated(transition: .immediate)
+                    if let startPayload = botLink.startPayload {
+                        let _ = context.engine.messages.requestStartBot(botPeerId: peer.id, payload: startPayload).startStandalone()
+                    }
+                    context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: context, chatLocation: .peer(peer)))
+                }))
                 return
             }
 

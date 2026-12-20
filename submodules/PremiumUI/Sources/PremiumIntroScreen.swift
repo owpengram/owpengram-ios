@@ -1014,17 +1014,31 @@ private struct PremiumProduct: Equatable {
         return self.option.months
     }
     
+    // OwpenGram: a self-hosted server sells Premium for Stars: its options are "XTR" in whole Stars, with no store
+    // product, and Subscribe opens their bot_url (the server's Premium bot on that plan).
+    var isStars: Bool {
+        return self.storeProduct == nil && self.option.currency == "XTR"
+    }
+
+    private static func starsPrice(_ amount: Int64) -> String {
+        return "⭐️\u{2009}" + presentationStringsFormattedNumber(amount, ",")
+    }
+
     var price: String {
         if let storeProduct = self.storeProduct {
             return storeProduct.price
+        } else if self.isStars {
+            return PremiumProduct.starsPrice(self.option.amount)
         } else {
             return formatCurrencyAmount(self.option.amount, currency: self.option.currency)
         }
     }
-    
+
     var pricePerMonth: String {
         if let storeProduct = self.storeProduct {
             return storeProduct.pricePerMonth(Int(self.months))
+        } else if self.isStars {
+            return PremiumProduct.starsPrice(self.option.amount / Int64(max(1, self.months)))
         } else {
             return formatCurrencyAmount(self.option.amount / Int64(self.months), currency: self.option.currency)
         }
@@ -2030,6 +2044,9 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                     let shortestProductPrice: (Int64, NSDecimalNumber)
                     if let product = products.first(where: { $0.id.hasSuffix(".monthly") }) {
                         shortestProductPrice = (Int64(Float(product.priceCurrencyAndAmount.amount)), product.priceValue)
+                    } else if let product = products.first(where: { $0.isStars && $0.months == 1 }), product.option.amount > 0 {
+                        // OwpenGram: Stars plans have no store ids; the monthly plan is the discount's reference.
+                        shortestProductPrice = (product.option.amount, NSDecimalNumber(value: product.option.amount))
                     } else {
                         shortestProductPrice = (1, NSDecimalNumber(decimal: 1))
                     }
@@ -2047,7 +2064,21 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                     var i = 0
                     for product in products {
                         let giftTitle: String
-                        if product.id.hasSuffix(".monthly") {
+                        if product.isStars {
+                            // OwpenGram: Stars plans are named by their length (no store ids).
+                            switch product.months {
+                            case 1:
+                                giftTitle = strings.Premium_Monthly
+                            case 6:
+                                giftTitle = strings.Premium_Semiannual
+                            case 12:
+                                giftTitle = strings.Premium_Annual
+                            case 24:
+                                giftTitle = strings.Premium_Biannual
+                            default:
+                                giftTitle = strings.Gift_Options_Premium_Months(product.months)
+                            }
+                        } else if product.id.hasSuffix(".monthly") {
                             giftTitle = strings.Premium_Monthly
                         } else if product.id.hasSuffix(".semiannual") {
                             giftTitle = strings.Premium_Semiannual
@@ -3307,6 +3338,20 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 return
             }
             
+            // OwpenGram: a self-hosted server sells Premium for Stars through its Premium bot. Its plans carry no store
+            // product, and this app has no StoreKit (no in-app purchase manager), which left Subscribe dead: open the
+            // plan's bot_url (the bot on this server, start=buy_<months>), which posts that plan's Stars invoice.
+            // Telegram accounts keep the store flow below.
+            if case let .accountContext(context) = self.screenContext, OwpengramServers.server(accountBasePath: context.account.basePath) != nil, let premiumProduct = self.products?.first(where: { $0.id == self.selectedProductId }), premiumProduct.storeProduct == nil {
+                guard !premiumProduct.option.botUrl.isEmpty, let navigationController = self.navigationController?() else {
+                    self.handlePurchaseError(.generic)
+                    return
+                }
+                context.engine.accountData.addAppLogEvent(type: "premium.promo_screen_accept")
+                context.sharedContext.openExternalUrl(context: context, urlContext: .generic, url: premiumProduct.option.botUrl, forceExternal: false, presentationData: presentationData, navigationController: navigationController, dismissInput: {})
+                return
+            }
+
             guard let inAppPurchaseManager = self.screenContext.inAppPurchaseManager,
                   let premiumProduct = self.products?.first(where: { $0.id == self.selectedProductId }) else {
                 return

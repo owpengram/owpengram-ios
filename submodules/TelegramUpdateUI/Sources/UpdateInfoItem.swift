@@ -9,6 +9,7 @@ import ItemListUI
 import PresentationDataUtils
 import TextFormat
 import AccountContext
+import AppBundle
 
 private func generateBorderImage(theme: PresentationTheme, bordered: Bool) -> UIImage? {
     return generateImage(CGSize(width: 30.0, height: 30.0), rotatedContext: { size, context in
@@ -267,6 +268,9 @@ class UpdateInfoItemNode: ListViewItemNode {
                     
                     if let appIcon = updatedAppIcon, let image = UIImage(named: appIcon.imageName, in: Bundle.main, compatibleWith: nil) {
                         strongSelf.iconNode.image = image
+                    } else if item.appIcon == nil && strongSelf.iconNode.image == nil {
+                        // OwpenGram: no alternate icons are offered (AppDelegate), so there is no icon to name; show the logo
+                        strongSelf.iconNode.image = UIImage(bundleImageName: "Owpengram/ServerOwpengram")
                     }
                     
                     let _ = titleApply()

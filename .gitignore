@@ -93,3 +93,6 @@ build/accessibility/
 
 # The Lean sync core's SwiftPM copy of its generated sources (submodules/TelegramCore/SyncCore/generate-swiftpm.sh).
 submodules/TelegramCore/Sources/State/Core/SwiftPMGenerated/
+
+# Local build-machine settings for the owpg-ios-*.sh scripts (device UDID, team id)
+/owpg-ios.local.sh

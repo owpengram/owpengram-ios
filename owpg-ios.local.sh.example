@@ -1,0 +1,13 @@
+# Copy to owpg-ios.local.sh (gitignored) on the build Mac and fill in.
+# The owpg-ios-*.sh scripts in this folder read it; never commit the real file.
+
+# UDID of the test iPhone (Finder / `xcrun devicectl list devices`).
+OWPG_IOS_DEVICE=00000000-0000000000000000
+
+# Apple Developer team id used for Personal Team signing. Only used to make
+# sure it does not leak into the public (unsigned) IPA.
+OWPG_IOS_TEAM_ID=XXXXXXXXXX
+
+# Optional: more strings that must never appear in the public IPA
+# (e.g. the Apple ID e-mail), space separated.
+OWPG_PRIVACY_GREP=""

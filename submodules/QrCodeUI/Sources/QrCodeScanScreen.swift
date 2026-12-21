@@ -663,11 +663,23 @@ private final class QrCodeScanScreenNode: ViewControllerTracingNode, ASScrollVie
                         case .tap:
                             if let (_, attributes) = self.textNode.attributesAtPoint(location) {
                                 if let url = attributes[NSAttributedString.Key(rawValue: TelegramTextAttributes.URL)] as? String {
+                                    // OwpenGram: Telegram accounts keep Telegram's download sites; an account on an
+                                    // OwpenGram-type server gets our download page, and the public server its web client.
+                                    let owpengramServer = OwpengramServers.server(accountBasePath: self.context.account.basePath)
+                                    let desktopUrl = owpengramServer == nil ? "https://getdesktop.telegram.org" : "https://owpengram.org/#download"
+                                    let webUrl: String
+                                    if owpengramServer == nil {
+                                        webUrl = "https://web.telegram.org"
+                                    } else if owpengramServer?.id == OwpengramServers.owpengramServerId {
+                                        webUrl = "https://web.owpengram.org"
+                                    } else {
+                                        webUrl = "https://owpengram.org/#download"
+                                    }
                                     switch url {
                                     case "desktop":
-                                        self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: "https://getdesktop.telegram.org", forceExternal: true, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
+                                        self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: desktopUrl, forceExternal: true, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
                                     case "web":
-                                        self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: "https://web.telegram.org", forceExternal: true, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
+                                        self.context.sharedContext.openExternalUrl(context: self.context, urlContext: .generic, url: webUrl, forceExternal: true, presentationData: self.context.sharedContext.currentPresentationData.with { $0 }, navigationController: nil, dismissInput: {})
                                     default:
                                         break
                                     }

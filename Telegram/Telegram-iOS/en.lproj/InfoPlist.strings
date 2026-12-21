@@ -1,6 +1,6 @@
 /* Localized versions of Info.plist keys */
 
-"NSContactsUsageDescription" = "OwpenGram will continuously upload your contacts to its heavily encrypted cloud servers to let you connect with your friends across all your devices.";
+"NSContactsUsageDescription" = "OwpenGram syncs your contacts with the server your account is on, so you can find friends who use it.";
 "NSLocationWhenInUseUsageDescription" = "When you send your location to your friends, OwpenGram needs access to show them a map.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "When you choose to share your Live Location with friends in a chat, OwpenGram needs background access to your location to keep them updated for the duration of the live sharing.";
 "NSLocationAlwaysUsageDescription" = "When you choose to share your live location with friends in a chat, OwpenGram needs background access to your location to keep them updated for the duration of the live sharing. You also need this to send locations from an Apple Watch.";

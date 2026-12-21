@@ -403,22 +403,22 @@
 
 // Tour
 "Tour.Title1" = "OwpenGram";
-"Tour.Text1" = "The world's **fastest** messaging app.\nIt is **free** and **secure**.";
+"Tour.Text1" = "Your messenger. Your server.\n**Your rules.**";
 
 "Tour.Title2" = "Fast";
-"Tour.Text2" = "**OwpenGram** delivers messages\nfaster than any other application.";
+"Tour.Text2" = "**OwpenGram** is quick and light,\nbuilt on a proven protocol.";
 
-"Tour.Title3" = "Powerful";
-"Tour.Text3" = "**OwpenGram** has no limits on\nthe size of your media and chats.";
+"Tour.Title3" = "Your Server";
+"Tour.Text3" = "Run your own server, join a public one\nor use your Telegram account.";
 
-"Tour.Title4" = "Secure";
-"Tour.Text4" = "**OwpenGram** keeps your messages\nsafe from hacker attacks.";
+"Tour.Title4" = "Private";
+"Tour.Text4" = "Chats are stored on the server you choose:\nyour own or one you trust.";
 
-"Tour.Title5" = "Cloud-Based";
-"Tour.Text5" = "**OwpenGram** lets you access your\nmessages from multiple devices.";
+"Tour.Title5" = "All in One";
+"Tour.Text5" = "Accounts on different servers,\nside by side in one app.";
 
-"Tour.Title6" = "Free";
-"Tour.Text6" = "**OwpenGram** provides free unlimited\ncloud storage for chats and media.";
+"Tour.Title6" = "Open";
+"Tour.Text6" = "**OwpenGram** is free and open:\napp and server code are on GitHub.";
 
 "Tour.StartButton" = "Start Messaging";
 
@@ -2916,14 +2916,14 @@ Unused sets are archived when you add more.";
 "SocksProxySetup.UseForCalls" = "Use for calls";
 "SocksProxySetup.UseForCallsHelp" = "Proxy servers may degrade the quality of your calls.";
 
-"InviteText.URL" = "https://telegram.org/dl";
-"InviteText.SingleContact" = "Hey, I'm using Telegram to chat. Join me! Download it here: %@";
-"InviteText.ContactsCountText_1" = "Hey, I'm using Telegram to chat. Join me! Download it here: {url}";
-"InviteText.ContactsCountText_2" = "Hey, I'm using Telegram to chat – and so are 2 of our other contacts. Join us! Download it here: {url}";
-"InviteText.ContactsCountText_3_10" = "Hey, I'm using Telegram to chat – and so are %@ of our other contacts. Join us! Download it here: {url}";
-"InviteText.ContactsCountText_any" = "Hey, I'm using Telegram to chat – and so are %@ of our other contacts. Join us! Download it here: {url}";
-"InviteText.ContactsCountText_many" = "Hey, I'm using Telegram to chat – and so are %@ of our other contacts. Join us! Download it here: {url}";
-"InviteText.ContactsCountText_0" = "Hey, I'm using Telegram to chat. Join me! Download it here: {url}";
+"InviteText.URL" = "https://owpengram.org/#download";
+"InviteText.SingleContact" = "Hi! Let's chat on OwpenGram: it's free and open source. Get it here: %@";
+"InviteText.ContactsCountText_1" = "Hi! Let's chat on OwpenGram: it's free and open source. Get it here: {url}";
+"InviteText.ContactsCountText_2" = "Hi! Let's chat on OwpenGram, 2 of our contacts are already here. Get it here: {url}";
+"InviteText.ContactsCountText_3_10" = "Hi! Let's chat on OwpenGram, %@ of our contacts are already here. Get it here: {url}";
+"InviteText.ContactsCountText_any" = "Hi! Let's chat on OwpenGram, %@ of our contacts are already here. Get it here: {url}";
+"InviteText.ContactsCountText_many" = "Hi! Let's chat on OwpenGram, %@ of our contacts are already here. Get it here: {url}";
+"InviteText.ContactsCountText_0" = "Hi! Let's chat on OwpenGram: it's free and open source. Get it here: {url}";
 
 "Invite.LargeRecipientsCountWarning" = "Please note that it may take some time for your device to send all of these invitations";
 
@@ -3167,7 +3167,7 @@ Unused sets are archived when you add more.";
 
 "Privacy.PaymentsClearInfoDoneHelp" = "Payment & shipping info cleared.";
 
-"InfoPlist.NSContactsUsageDescription" = "Telegram will continuously upload your contacts to its heavily encrypted cloud servers to let you connect with your friends across all your devices.";
+"InfoPlist.NSContactsUsageDescription" = "OwpenGram syncs your contacts with the server your account is on, so you can find friends who use it.";
 "InfoPlist.NSLocationWhenInUseUsageDescription" = "When you send your location to your friends, Telegram needs access to show them a map.";
 "InfoPlist.NSCameraUsageDescription" = "We need this so that you can take and share photos and videos, as well as make video calls.";
 "InfoPlist.NSPhotoLibraryUsageDescription" = "We need this so that you can share photos and videos from your photo library.";
@@ -5167,7 +5167,7 @@ Sorry for the inconvenience.";
 "AuthSessions.AddDevice.ScanTitle" = "Scan QR Code";
 "AuthSessions.AddDevice.InvalidQRCode" = "Invalid QR Code";
 "AuthSessions.AddDeviceIntro.Title" = "Log in by QR Code";
-"AuthSessions.AddDeviceIntro.Text1" = "Download Telegram on your computer from [desktop.telegram.org]()";
+"AuthSessions.AddDeviceIntro.Text1" = "Download OwpenGram for your computer from [owpengram.org]()";
 "AuthSessions.AddDeviceIntro.Text2" = "Run Telegram on your computer to get the QR code";
 "AuthSessions.AddDeviceIntro.Text3" = "Scan the QR code to connect your account";
 "AuthSessions.AddDeviceIntro.Action" = "Scan QR Code";
@@ -7320,7 +7320,7 @@ Sorry for the inconvenience.";
 
 "AuthSessions.HeaderInfo" = "Link [Telegram Desktop](desktop) or [Telegram Web](web) by scanning a QR code.";
 "AuthSessions.LinkDesktopDevice" = "Link Desktop Device";
-"AuthSessions.AddDevice.ScanInstallInfo" = "Go to [getdesktop.telegram.org](desktop) or [web.telegram.org](web) to get the QR code";
+"AuthSessions.AddDevice.ScanInstallInfo" = "Open [OwpenGram](desktop) on your computer or [web.owpengram.org](web) to get the QR code";
 
 "Channel.AdminLog.MessageSent" = "%@ sent message:";
 

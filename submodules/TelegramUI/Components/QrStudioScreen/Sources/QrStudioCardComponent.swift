@@ -204,8 +204,9 @@ final class QrStudioCardComponent: Component {
                     fillImage.draw(in: CGRect(origin: CGPoint(), size: size), blendMode: .screen, alpha: fillAlpha)
                     context.cgContext.restoreGState()
                 }
-                if staticPlane, !planeWasHidden, let icon = generateTintedImage(image: UIImage(bundleImageName: "Share/QrPlaneIcon"), color: .white) {
-                    icon.draw(in: planeRect)
+                // OwpenGram: our logo mark on the ink circle, not Telegram's plane (qrStudioLogoMarkRect)
+                if staticPlane, !planeWasHidden, let icon = generateTintedImage(image: UIImage(bundleImageName: "Owpengram/QrLogoMark"), color: .white) {
+                    icon.draw(in: qrStudioLogoMarkRect(planeRect: planeRect, pointScale: 1.0))
                 }
             }
             planeView.isHidden = planeWasHidden

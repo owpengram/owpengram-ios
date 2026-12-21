@@ -1773,19 +1773,15 @@ private class QrContentNode: ASDisplayNode, ContentNode {
         
         self.codePlaceholderNode = DefaultAnimatedStickerNodeImpl()
         
-        if isStatic {
+        // OwpenGram: the QR centre always shows our static logo mark (white, chevron cut out over the
+        // circle), shared image or not; Telegram's animated plane (PlaneLogoPlain) is not used.
+        do {
             let codeStaticIconNode = ASImageNode()
             codeStaticIconNode.displaysAsynchronously = false
             codeStaticIconNode.contentMode = .scaleToFill
-            codeStaticIconNode.image = UIImage(bundleImageName: "Share/QrPlaneIcon")
+            codeStaticIconNode.image = UIImage(bundleImageName: "Owpengram/QrLogoMark")
             self.codeStaticIconNode = codeStaticIconNode
             self.codeAnimatedIconNode = nil
-        } else {
-            let codeAnimatedIconNode = DefaultAnimatedStickerNodeImpl()
-            codeAnimatedIconNode.setup(source: AnimatedStickerNodeLocalFileSource(name: "PlaneLogoPlain"), width: 120, height: 120, mode: .direct(cachePathPrefix: nil))
-            codeAnimatedIconNode.visibility = true
-            self.codeAnimatedIconNode = codeAnimatedIconNode
-            self.codeStaticIconNode = nil
         }
         
         var codeText: String
@@ -2296,7 +2292,7 @@ private class MessageContentNode: ASDisplayNode, ContentNode {
         
         self.linkIconNode = ASImageNode()
         self.linkIconNode.displaysAsynchronously = false
-        self.linkIconNode.image = UIImage(bundleImageName: "Share/QrPlaneIcon")
+        self.linkIconNode.image = UIImage(bundleImageName: "Owpengram/QrLogoMark") // OwpenGram: our mark, not the plane
 
         self.linkTextNode = ImmediateTextNode()
         self.linkTextNode.displaysAsynchronously = false

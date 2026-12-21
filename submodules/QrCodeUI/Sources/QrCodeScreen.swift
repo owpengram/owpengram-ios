@@ -576,7 +576,8 @@ public final class QrCodeScreen: ViewControllerComponentContainer {
         var icon: QrCodeIcon {
             switch self {
             case .peer, .invite, .chatFolder:
-                return .custom(UIImage(bundleImageName: "Chat/Links/QrLogo"))
+                // OwpenGram: our logo (the desktop client's QR mark on a black circle), not Telegram's
+                return .custom(UIImage(bundleImageName: "Owpengram/QrLogo"))
             case .proxy:
                 return .proxy
             }
@@ -722,9 +723,10 @@ private final class QrCodeComponent: Component {
                 
                 let _ = self.icon.update(
                     transition: .immediate,
-                    component: AnyComponent(LottieComponent(
-                        content: LottieComponent.AppBundleContent(name: "PlaneLogo"),
-                        loop: true
+                    // OwpenGram: our static logo in the cutout instead of Telegram's animated plane
+                    component: AnyComponent(BundleIconComponent(
+                        name: "Owpengram/QrLogo",
+                        tintColor: nil
                     )),
                     environment: {},
                     containerSize: cutoutFrame.size

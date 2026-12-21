@@ -157,7 +157,9 @@ private final class WebBrowserItemNode: ListViewItemNode {
                         let icons = item.context.sharedContext.applicationBindings.getAvailableAlternateIcons()
                         let current = item.context.sharedContext.applicationBindings.getAlternateIconName()
                         let currentIcon = icons.first(where: { $0.name == current })?.imageName ?? "BlueIcon"
-                        if let image = UIImage(named: currentIcon, in: getAppBundle(), compatibleWith: nil) {
+                        // OwpenGram: no alternate icons are offered (AppDelegate), so "BlueIcon" would be Telegram's; show our logo
+                        let iconImage = icons.isEmpty ? UIImage(bundleImageName: "Owpengram/ServerOwpengram") : UIImage(named: currentIcon, in: getAppBundle(), compatibleWith: nil)
+                        if let image = iconImage {
                             updatedIconSignal = openInAppIcon(engine: item.context.engine, appIcon: .image(image: image))
                         }
                     }

@@ -28,11 +28,13 @@ objc_library(
     ],
     deps = [
         "//submodules/LegacyComponents:LegacyComponents",
+        "//submodules/tlottie:TLottieBinding",
     ],
     sdk_frameworks = [
         "Foundation",
         "UIKit",
         "GLKit",
+        "QuartzCore",
     ],
     visibility = [
         "//visibility:public",

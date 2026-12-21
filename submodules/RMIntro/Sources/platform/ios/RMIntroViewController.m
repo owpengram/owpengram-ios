@@ -10,6 +10,7 @@
 
 #import "RMIntroViewController.h"
 #import "RMIntroPageView.h"
+#import "OwpgIntroIconView.h"
 
 #include "animations.h"
 #include "objects.h"
@@ -324,7 +325,31 @@ typedef enum {
 
 - (void)loadGL
 {
-#if TARGET_OS_MACCATALYST
+#if OWPENGRAM_INTRO_ICONS
+    // OwpenGram: one Lottie icon per page (OwpgIntroIconView) in place of the GLKView, same frame and position; the
+    // render timer drives it. No GL context is made.
+    if (!_isOpenGLLoaded)
+    {
+        bool isIpad = ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad);
+        
+        CGFloat size = 200;
+        if (isIpad)
+            size *= 1.2;
+        
+        int height = 50;
+        if (isIpad)
+            height += 138 / 2;
+        
+        OwpgIntroIconView *iconView = [[OwpgIntroIconView alloc] initWithFrame:CGRectMake(self.view.bounds.size.width / 2 - size / 2, height, size, size)];
+        iconView.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin;
+        iconView.page = _currentPage;
+        _glkView = iconView;
+        [self.view addSubview:_glkView];
+        
+        [self startTimer];
+        _isOpenGLLoaded = true;
+    }
+#elif TARGET_OS_MACCATALYST
     // Catalyst: OpenGL ES / GLKit do not exist on Mac Catalyst. Instead of the animated GL intro, show the static
     // fallback: the sphere and paper-plane textures of the animation as plain image views, laid out exactly where the
     // GLKView would be, so the rest of the intro (pages, page control, start button, snapshots) works unchanged.
@@ -408,7 +433,7 @@ typedef enum {
 
     [self stopTimer];
     
-#if !TARGET_OS_MACCATALYST // Catalyst: no EAGLContext; _glkView is a plain UIView
+#if !TARGET_OS_MACCATALYST && !OWPENGRAM_INTRO_ICONS // Catalyst: no EAGLContext; _glkView is a plain UIView
     if ([EAGLContext currentContext] == _glkView.context)
         [EAGLContext setCurrentContext:nil];
 
@@ -492,7 +517,7 @@ typedef enum {
 }
 
 - (UIView *)createAnimationSnapshot {
-#if TARGET_OS_MACCATALYST
+#if TARGET_OS_MACCATALYST || OWPENGRAM_INTRO_ICONS
     // Catalyst: no GLKView snapshot; snapshot the static logo view instead.
     UIView *snapshotView = [_glkView snapshotViewAfterScreenUpdates:false];
     snapshotView.frame = _glkView.frame;
@@ -704,7 +729,11 @@ typedef enum {
 
 - (void)updateAndRender
 {
-#if TARGET_OS_MACCATALYST
+#if OWPENGRAM_INTRO_ICONS
+    OwpgIntroIconView *iconView = (OwpgIntroIconView *)_glkView;
+    iconView.page = _currentPage;
+    [iconView renderFrame];
+#elif TARGET_OS_MACCATALYST
     // Catalyst: the logo is static; nothing to render.
 #else
     [_glkView display];
@@ -723,7 +752,7 @@ typedef enum {
 
 - (void)setupGL
 {
-#if TARGET_OS_MACCATALYST
+#if TARGET_OS_MACCATALYST || OWPENGRAM_INTRO_ICONS
     // Catalyst: OpenGL ES is unavailable on Mac Catalyst; the GL intro renderer is compiled out (see loadGL).
 #else
     [EAGLContext setCurrentContext:_glkView.context];
@@ -759,7 +788,7 @@ typedef enum {
 
 #pragma mark - GLKView delegate methods
 
-#if !TARGET_OS_MACCATALYST // Catalyst: no GLKView / GLKViewDelegate on Mac Catalyst
+#if !TARGET_OS_MACCATALYST && !OWPENGRAM_INTRO_ICONS // Catalyst: no GLKView / GLKViewDelegate on Mac Catalyst
 - (void)glkView:(GLKView *)__unused view drawInRect:(CGRect)__unused rect
 {
     double time = CFAbsoluteTimeGetCurrent();
@@ -784,7 +813,7 @@ NSInteger _current_page_end;
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView
 {
-#if !TARGET_OS_MACCATALYST // Catalyst: no GL animation to drive with the scroll offset
+#if !TARGET_OS_MACCATALYST && !OWPENGRAM_INTRO_ICONS // Catalyst: no GL animation to drive with the scroll offset
     CGFloat offset = (scrollView.contentOffset.x - _currentPage * scrollView.frame.size.width) / self.view.frame.size.width;
     
     set_scroll_offset((float)offset);
@@ -832,6 +861,12 @@ NSInteger _current_page_end;
     }
     
     [_pageControl setCurrentPage:_currentPage];
+    
+#if OWPENGRAM_INTRO_ICONS
+    OwpgIntroIconView *iconView = (OwpgIntroIconView *)_glkView;
+    iconView.page = _currentPage;
+    [iconView setScrollOffset:(scrollView.contentOffset.x - _currentPage * scrollView.frame.size.width) / self.view.frame.size.width];
+#endif
 }
 
 - (void)accessibilityShowPage:(NSInteger)page {

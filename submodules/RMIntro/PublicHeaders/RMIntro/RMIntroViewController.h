@@ -10,6 +10,12 @@
 
 #define GLES_SILENCE_DEPRECATION
 
+// OwpenGram: the tour shows our Lottie icons (OwpgIntroIconView) instead of Telegram's GL animation; _glkView is then a
+// plain UIView, as on Mac Catalyst. 0 brings the GL intro back.
+#ifndef OWPENGRAM_INTRO_ICONS
+#define OWPENGRAM_INTRO_ICONS 1
+#endif
+
 #if !TARGET_OS_MACCATALYST // Catalyst: GLKit/OpenGL ES are unavailable on Mac Catalyst; the intro shows a static logo instead of the GL animation
 #import <GLKit/GLKit.h>
 #endif
@@ -41,7 +47,7 @@
 
 @end
 
-#if TARGET_OS_MACCATALYST
+#if TARGET_OS_MACCATALYST || OWPENGRAM_INTRO_ICONS
 // Catalyst: no GLKView/GLKViewDelegate on Mac Catalyst; _glkView is a plain UIView that holds the static logo.
 @interface RMIntroViewController : UIViewController<UIScrollViewDelegate>
 {

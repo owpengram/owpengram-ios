@@ -165,7 +165,7 @@ static NSString *OwpgIntroIconName(NSInteger page) {
         }
         CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
         // Premultiplied 0xAARRGGBB words (B,G,R,A bytes), the layout tlottie renders.
-        _context = CGBitmapContextCreate(NULL, pixelWidth, pixelHeight, 8, pixelWidth * 4, colorSpace, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        _context = CGBitmapContextCreate(NULL, pixelWidth, pixelHeight, 8, pixelWidth * 4, colorSpace, (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
         CGColorSpaceRelease(colorSpace);
         if (_context == NULL) {
             return;

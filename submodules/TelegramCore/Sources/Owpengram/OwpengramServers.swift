@@ -187,6 +187,14 @@ public enum OwpengramServers {
         return FileManager.default.fileExists(atPath: basePath + "/" + accountServerFileName)
     }
 
+    /// A login record whose server is not picked yet (fresh install, Add Account, after the last logout) makes no
+    /// connection at all: its network would be Telegram's stock one (seed DCs, key prefetch, backup-address DoH,
+    /// help.getConfig, langpack). Picking a server creates a new record bound to it, so only that server is contacted
+    /// (desktop `HoldNextInstanceNetwork`, Android `setNetworkHeld`). Signed-in accounts are never held.
+    public static func holdsNetworkBeforePick(accountBasePath basePath: String) -> Bool {
+        return !hasBinding(accountBasePath: basePath)
+    }
+
     /// Forgets the picked server, so the login flow asks again (Back from the first account's phone entry).
     public static func clearBinding(accountBasePath basePath: String) {
         let _ = try? FileManager.default.removeItem(atPath: basePath + "/" + accountServerFileName)

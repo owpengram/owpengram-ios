@@ -187,21 +187,34 @@ public class UnauthorizedAccount {
             }
         }
         
-        network.shouldKeepConnection.set(self.shouldBeServiceTaskMaster.get()
-        |> map { mode -> Bool in
-            switch mode {
-                case .now, .always:
-                    return true
-                case .never:
-                    return false
-            }
-        })
-        
+        // OwpenGram: no server picked yet for this login record: its network stays paused for good (sessions,
+        // transport discovery and key making all wait on it), so nothing reaches Telegram or anyone else before the
+        // pick. The pick creates a new record bound to the server (`OwpengramServers.holdsNetworkBeforePick`).
+        let owpengramNetworkHeld = OwpengramServers.holdsNetworkBeforePick(accountBasePath: basePath)
+        if owpengramNetworkHeld {
+            Logger.shared.log("Network", "login record \(id.int64) has no server picked yet: network held")
+            network.shouldKeepConnection.set(.single(false))
+        } else {
+            network.shouldKeepConnection.set(self.shouldBeServiceTaskMaster.get()
+            |> map { mode -> Bool in
+                switch mode {
+                    case .now, .always:
+                        return true
+                    case .never:
+                        return false
+                }
+            })
+        }
+
         // The Rust engine makes and binds its own temporary keys, so only the permanent keys are made
         // ahead (by the engine, over whatever route works); MtProtoKit's temporary keys would only add
         // TCP connections on a network that blocks it.
         let prefetchedSelector: MTDatacenterAuthInfoSelector = network.engineKind == .rust ? .persistent : .ephemeralMain
         network.context.performBatchUpdates({
+            // OwpenGram: a held login record makes no keys and runs no backup-address discovery (Google DNS etc.).
+            if owpengramNetworkHeld {
+                return
+            }
             // OwpenGram: a self-hosted server is one machine behind every DC id, so only its home DC needs a key.
             let owpengramSelfHosted = !(network.context.apiEnvironment.datacenterAddressOverrides?.isEmpty ?? true)
             var datacenterIds: [Int] = [1, 2]
@@ -240,7 +253,7 @@ public class UnauthorizedAccount {
         
         self.stateManager.reset()
 
-        if !testingEnvironment {
+        if !testingEnvironment && !owpengramNetworkHeld {
             // The Lean sync core's key, asked before authorization and recorded for this record's id, which the account
             // keeps: its first launch, whose store holds no configuration yet, opens on it (`LeanSyncCoreServerKeys`).
             self.leanSyncCoreKeyDisposable.set(recordLoginLeanSyncCoreKey(accountManager: accountManager, accountId: id, network: network).start())

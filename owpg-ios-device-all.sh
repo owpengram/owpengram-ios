@@ -3,10 +3,10 @@
 # Xcode project, then build and install on the test iPhone. Run it in the GUI
 # login session (launchd gui/<uid>). Log: ~/owpg-ios-device.log, ends ALLDONE.
 #   OWPG_PROVISION_DIR: a tiny Xcode project whose build makes Xcode renew the
-#   Personal Team profile for the device (default ~/owpg-provision; skipped if absent).
+#   Personal Team profile for the device (default ~/Projects/owpengram/owpg-provision; skipped if absent).
 source "${0:A:h}/owpg-ios-env.sh"
 owpg_require_device
-PROVISION_DIR=${OWPG_PROVISION_DIR:-$HOME/owpg-provision}
+PROVISION_DIR=${OWPG_PROVISION_DIR:-$HOME/Projects/owpengram/owpg-provision}
 {
   if [ -d "$PROVISION_DIR" ]; then
     echo "PROVISION START $(date)"

@@ -7,7 +7,7 @@ cd "$OWPG_IOS_REPO" || exit 1
 {
   echo "START $(date) $(git rev-parse --short HEAD)"
   nice -n 15 caffeinate -i xcodebuild -project Telegram/Telegram.xcodeproj -scheme Telegram \
-    -destination "id=$OWPG_IOS_DEVICE" -derivedDataPath ~/owpg-ios-device-dd \
+    -destination "id=$OWPG_IOS_DEVICE" -derivedDataPath ~/Projects/owpengram/owpg-ios-device-dd \
     -allowProvisioningUpdates build
   code=$?
   echo "END $(date)"

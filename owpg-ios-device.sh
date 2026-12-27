@@ -7,7 +7,7 @@ source "${0:A:h}/owpg-ios-env.sh"
 owpg_require_device
 cd "$OWPG_IOS_REPO" || exit 1
 echo "START $(date) $(git rev-parse --short HEAD)"
-DD=~/owpg-ios-device-dd
+DD=~/Projects/owpengram/owpg-ios-device-dd
 caffeinate -i xcodebuild -project Telegram/Telegram.xcodeproj -scheme Telegram \
   -destination "id=$OWPG_IOS_DEVICE" -derivedDataPath "$DD" \
   -allowProvisioningUpdates -allowProvisioningDeviceRegistration build
